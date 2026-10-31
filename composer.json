@@ -1,0 +1,44 @@
+{
+    "name": "saucebase/newsletter",
+    "description": "Double opt-in newsletter signups backed by spatie/laravel-newsletter (Brevo).",
+    "type": "saucebase-module",
+    "license": "proprietary",
+    "version": "1.0.0",
+    "authors": [
+        {
+            "name": "Saucebase",
+            "email": "hello@saucebase.dev"
+        }
+    ],
+    "require": {
+        "spatie/laravel-newsletter": "^5.5",
+        "getbrevo/brevo-php": "^5.0.2",
+        "saucebase/core": "^2.8"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\Newsletter\\Providers\\NewsletterServiceProvider"
+            ]
+        },
+        "saucebase": {
+            "frameworks": [
+                "vue",
+                "react"
+            ]
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\Newsletter\\": "src/",
+            "Modules\\Newsletter\\Database\\Factories\\": "database/factories/",
+            "Modules\\Newsletter\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Newsletter\\Tests\\": "tests/"
+        }
+    },
+    "minimum-stability": "stable"
+}

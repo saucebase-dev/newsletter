@@ -1,0 +1,65 @@
+<?php
+
+namespace Modules\Newsletter\Tests\Feature;
+
+use Brevo\Brevo;
+use Brevo\Contacts\ContactsClient;
+use Brevo\Contacts\Requests\GetListRequest;
+use Brevo\Contacts\Types\GetListResponse;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+use Mockery;
+use Modules\Newsletter\Filament\Widgets\NewsletterSubscribersWidget;
+use ReflectionClass;
+use RuntimeException;
+use Spatie\Newsletter\Drivers\BrevoDriver;
+use Tests\TestCase;
+
+class NewsletterSubscribersWidgetTest extends TestCase
+{
+    private function stat(): Stat
+    {
+        $stats = (fn () => $this->getStats())->call(new NewsletterSubscribersWidget);
+
+        return $stats[0];
+    }
+
+    public function test_shows_a_dash_until_a_list_is_configured(): void
+    {
+        config(['newsletter.lists.subscribers.id' => null]);
+        $this->app->instance('newsletter', Mockery::mock(BrevoDriver::class)->shouldNotReceive('getApi')->getMock());
+
+        $this->assertSame('—', $this->stat()->getValue());
+    }
+
+    public function test_shows_the_brevo_list_size(): void
+    {
+        config(['newsletter.lists.subscribers.id' => '7']);
+
+        $list = (new ReflectionClass(GetListResponse::class))->newInstanceWithoutConstructor();
+        $list->totalSubscribers = 1234;
+
+        $brevo = (new ReflectionClass(Brevo::class))->newInstanceWithoutConstructor();
+        $brevo->contacts = new class($list) extends ContactsClient
+        {
+            public function __construct(private GetListResponse $list) {}
+
+            public function getList(int $listId, GetListRequest $request = new GetListRequest, ?array $options = null): ?GetListResponse
+            {
+                return $listId === 7 ? $this->list : null;
+            }
+        };
+        $this->app->instance('newsletter', Mockery::mock(BrevoDriver::class, ['getApi' => $brevo]));
+
+        $this->assertSame('1,234', $this->stat()->getValue());
+    }
+
+    public function test_falls_back_to_a_dash_when_brevo_fails(): void
+    {
+        config(['newsletter.lists.subscribers.id' => '7']);
+        $driver = Mockery::mock(BrevoDriver::class);
+        $driver->shouldReceive('getApi')->andThrow(new RuntimeException('down'));
+        $this->app->instance('newsletter', $driver);
+
+        $this->assertSame('—', $this->stat()->getValue());
+    }
+}

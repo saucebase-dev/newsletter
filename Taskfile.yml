@@ -1,0 +1,25 @@
+# https://taskfile.dev
+version: '3'
+
+tasks:
+    # ── Testing ───────────────────────────────────────────────────
+    test:php:
+        desc: Run PHPUnit tests for Newsletter module
+        cmd: php artisan test --testsuite=Modules --filter='^Modules\\Newsletter\\Tests'
+
+    test:e2e:
+        desc: Run E2E tests for Newsletter module
+        cmd: npx playwright test --project="@newsletter*" {{.CLI_ARGS}}
+        interactive: true
+
+    # ── Database ──────────────────────────────────────────────────
+
+    db:seed:demo:
+        desc: Seed the Newsletter module with sample content
+        cmd: '{{.APP}} php artisan modules:seed --module=newsletter --demo'
+
+    # ── Code Generation ────────────────────────────────────────────
+
+    types:generate:
+        desc: Generate TypeScript types from PHP DTOs and enums
+        cmd: '{{.APP}} php artisan module:generate-types newsletter'
