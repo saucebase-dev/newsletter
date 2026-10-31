@@ -1,0 +1,18 @@
+name: Newsletter Module Tests
+
+on:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        uses: saucebase-dev/core/.github/workflows/test-module.yml@main
+        with:
+            module: newsletter
+            # Login, for the E2E signed-in case.
+            dependencies: saucebase/auth
