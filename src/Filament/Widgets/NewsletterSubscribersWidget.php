@@ -10,9 +10,20 @@ use Throwable;
 
 class NewsletterSubscribersWidget extends BaseWidget
 {
-    protected static ?int $sort = 1;
+    /** Stats band (10–19). */
+    protected static ?int $sort = 14;
 
     protected ?string $pollingInterval = null;
+
+    /** Half the dashboard: pairs with its neighbour in the band. */
+    protected int|string|array $columnSpan = 1;
+
+    protected int|array|null $columns = 1;
+
+    public static function canView(): bool
+    {
+        return filled(config('newsletter.lists.subscribers.id'));
+    }
 
     protected function getStats(): array
     {
@@ -20,7 +31,7 @@ class NewsletterSubscribersWidget extends BaseWidget
 
         return [
             Stat::make(__('Newsletter Subscribers'), $count === null ? '—' : number_format($count))
-                ->description($count === null ? __('Brevo is not configured') : __('Current Brevo list size'))
+                ->description($count === null ? __('Brevo could not be reached') : __('Current Brevo list size'))
                 ->descriptionIcon('heroicon-m-envelope')
                 ->color($count === null ? 'gray' : 'success'),
         ];

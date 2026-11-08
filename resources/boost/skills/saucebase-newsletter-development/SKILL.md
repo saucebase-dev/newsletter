@@ -27,7 +27,7 @@ query string only (`query()`, never `input()`): the signature doesn't cover a re
 | Provider | `NewsletterServiceProvider` (`replaceConfig` over Spatie's defaults) |
 | Controller | `NewsletterController` |
 | Mail | `Notifications/NewsletterConfirmation` |
-| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo `totalSubscribers`, cached 5 min, `—` when unconfigured or failing) |
+| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo `totalSubscribers`, cached 5 min; hidden until a list is configured, `—` when Brevo fails; sort 14, half width) |
 | Pages | `resources/js/{vue,react}/pages/Status` |
 | Components | `NewsletterForm`, exported by name from `resources/js/{vue,react}/index.ts`; `NewsletterSignup` wraps it for guests only and is registered in the `bottom` global slot by `app.ts` |
 

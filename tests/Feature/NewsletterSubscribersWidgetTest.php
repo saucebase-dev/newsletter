@@ -23,12 +23,20 @@ class NewsletterSubscribersWidgetTest extends TestCase
         return $stats[0];
     }
 
-    public function test_shows_a_dash_until_a_list_is_configured(): void
+    /** Not set up yet: hidden rather than a dash on every dashboard load. */
+    public function test_hidden_until_a_list_is_configured(): void
     {
         config(['newsletter.lists.subscribers.id' => null]);
-        $this->app->instance('newsletter', Mockery::mock(BrevoDriver::class)->shouldNotReceive('getApi')->getMock());
+        $this->assertFalse(NewsletterSubscribersWidget::canView());
 
-        $this->assertSame('—', $this->stat()->getValue());
+        config(['newsletter.lists.subscribers.id' => 7]);
+        $this->assertTrue(NewsletterSubscribersWidget::canView());
+    }
+
+    /** Stats band (10–19): newsletter is 14. */
+    public function test_its_place_on_the_dashboard(): void
+    {
+        $this->assertSame(14, NewsletterSubscribersWidget::getSort());
     }
 
     public function test_shows_the_brevo_list_size(): void
