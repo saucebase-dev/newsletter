@@ -3,50 +3,105 @@ import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
-import { useState, type FormEvent } from 'react';
+import { Check, Mail } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+    afterSubmit,
+    forget,
+    recall,
+    type RememberedSubscription,
+} from '../../lib/subscription';
 
-export function NewsletterForm() {
+interface NewsletterFormProps {
+    /** The shown state changed, so a wrapping section can follow it. */
+    onChange?: (shown: RememberedSubscription | null) => void;
+}
+
+export function NewsletterForm({ onChange }: NewsletterFormProps = {}) {
     const t = useT();
     const form = useForm({ name: '', email: '' });
 
-    /** The address the confirmation went to; set, it replaces the form. */
-    const [sentTo, setSentTo] = useState<string | null>(null);
+    /** This browser's last signup; set, it replaces the form. */
+    const [shown, setShown] = useState<RememberedSubscription | null>(null);
+
+    // In an effect, not at render: SSR has no localStorage, and the markup must match.
+    useEffect(() => setShown(recall()), []);
+
+    useEffect(() => onChange?.(shown), [shown, onChange]);
 
     function subscribe(event: FormEvent) {
         event.preventDefault();
+        const email = form.data.email;
+
         form.post(route('newsletter.subscribe'), {
             preserveScroll: true,
             preserveState: true,
-            onSuccess: () => {
-                setSentTo(form.data.email);
+            onSuccess: (page) => {
+                const pending = afterSubmit(page.component, email);
+
+                if (pending) {
+                    setShown(pending);
+                }
                 form.reset();
             },
         });
     }
 
+    /** Split around `:email` so the address can be styled inside the sentence. */
+    const emailLine = (
+        shown?.state === 'pending'
+            ? t('We sent a confirmation link to :email.')
+            : t(':email is on the list.')
+    ).split(':email');
+
+    function useAnotherEmail() {
+        forget();
+        setShown(null);
+    }
+
     return (
         <>
-            {sentTo ? (
+            {shown ? (
                 <div
-                    className="mx-auto flex max-w-xl flex-col items-center gap-2"
-                    data-testid="newsletter-sent"
+                    className="mx-auto flex max-w-xl flex-col items-center gap-3"
+                    data-testid={
+                        shown.state === 'pending'
+                            ? 'newsletter-sent'
+                            : 'newsletter-subscribed'
+                    }
                 >
-                    <p className="text-foreground text-base font-semibold">
-                        {t('Check your inbox')}
-                    </p>
+                    <span
+                        className="bg-primary flex size-12 items-center justify-center rounded-full"
+                        data-testid="newsletter-state-icon"
+                    >
+                        {shown.state === 'pending' ? (
+                            <Mail className="size-6 text-white" />
+                        ) : (
+                            <Check className="size-6 text-white" />
+                        )}
+                    </span>
                     <p className="text-muted-foreground text-sm">
-                        {t(
-                            'We sent a confirmation link to :email. Click it to finish signing up.',
-                            { email: sentTo },
+                        {emailLine[0]}
+                        <strong className="text-foreground font-semibold">
+                            {shown.email}
+                        </strong>
+                        {emailLine[1]}
+                        {shown.state === 'pending' && (
+                            <>
+                                <br />
+                                {t('Click it to finish signing up.')}
+                            </>
                         )}
                     </p>
                     <button
                         type="button"
                         className="text-muted-foreground hover:text-foreground cursor-pointer text-sm underline underline-offset-2"
                         data-testid="newsletter-change-email"
-                        onClick={() => setSentTo(null)}
+                        onClick={useAnotherEmail}
                     >
-                        {t('Use a different email')}
+                        {shown.state === 'pending'
+                            ? t('Use a different email')
+                            : t('Subscribe another email')}
                     </button>
                 </div>
             ) : (
@@ -61,11 +116,13 @@ export function NewsletterForm() {
                     <label htmlFor="newsletter-email" className="sr-only">
                         {t('Email address')}
                     </label>
-                    <InputGroup className="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto rounded-full shadow-none">
+                    <InputGroup className="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto overflow-hidden rounded-full shadow-none">
                         <InputGroupInput
                             id="newsletter-name"
                             value={form.data.name}
-                            onChange={(e) => form.setData('name', e.target.value)}
+                            onChange={(e) =>
+                                form.setData('name', e.target.value)
+                            }
                             type="text"
                             name="name"
                             autoComplete="given-name"

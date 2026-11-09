@@ -1,23 +1,51 @@
 <?php
 
+use Modules\Newsletter\Drivers\ResendDriver;
 use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\Driver;
+use Spatie\Newsletter\Drivers\MailChimpDriver;
+use Spatie\Newsletter\Drivers\MailcoachDriver;
+use Spatie\Newsletter\Drivers\MailerLiteDriver;
+use Spatie\Newsletter\Drivers\NullDriver;
+
+/*
+|--------------------------------------------------------------------------
+| Newsletter Driver
+|--------------------------------------------------------------------------
+|
+| Pick a provider by name with NEWSLETTER_DRIVER, like a cache store or
+| mailer. NEWSLETTER_LIST_ID is that provider's list: Brevo list, Resend
+| segment, MailChimp audience, MailerLite group or Mailcoach list UUID.
+| MailChimp, MailerLite and Mailcoach need their SDK installed. A Driver
+| class name works too (single quotes or none in .env).
+|
+*/
+$drivers = [
+    'brevo' => BrevoDriver::class,
+    'resend' => ResendDriver::class,
+    'mailchimp' => MailChimpDriver::class,
+    'mailerlite' => MailerLiteDriver::class,
+    'mailcoach' => MailcoachDriver::class,
+    // Not `null`: env() turns that string into null.
+    'none' => NullDriver::class,
+];
+
+$default = env('NEWSLETTER_DRIVER', 'brevo');
 
 return [
     'name' => 'Newsletter',
 
-    /*
-    |--------------------------------------------------------------------------
-    | Newsletter Driver
-    |--------------------------------------------------------------------------
-    |
-    | Any Spatie\Newsletter\Drivers\Driver implementation. Brevo ships with
-    | spatie/laravel-newsletter since 5.5.
-    |
-    */
-    'driver' => env('NEWSLETTER_DRIVER', BrevoDriver::class),
+    'default' => $default,
+
+    // Spatie reads the class from here.
+    // A class implementing Spatie's Driver works too, for custom drivers.
+    'driver' => $drivers[$default] ?? (is_a($default, Driver::class, true) ? $default : throw new InvalidArgumentException(
+        "Unknown NEWSLETTER_DRIVER `{$default}`. Use one of: ".implode(', ', array_keys($drivers)).', or a Driver class.'
+    )),
 
     'driver_arguments' => [
         'api_key' => env('NEWSLETTER_API_KEY'),
+        'endpoint' => env('NEWSLETTER_ENDPOINT'),
     ],
 
     'default_list_name' => 'subscribers',

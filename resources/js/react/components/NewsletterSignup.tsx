@@ -1,15 +1,32 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
+import { useState } from 'react';
+import type { RememberedSubscription } from '../../lib/subscription';
 import { NewsletterForm } from './NewsletterForm';
 
-/** `site::content.after` renders on every public page; the form is only for guests. */
+/** `site::content.after` renders on every public page, for guests and users alike. */
 export function NewsletterSignup() {
     const t = useT();
-    const auth = usePage().props.auth as { user?: unknown } | undefined;
 
-    if (auth?.user != null) {
-        return null;
-    }
+    /** Follows the form, so the heading stops asking someone who already signed up. */
+    const [shown, setShown] = useState<RememberedSubscription | null>(null);
+
+    const copy = {
+        none: {
+            title: t('Subscribe to our newsletter'),
+            text: t(
+                'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
+            ),
+        },
+        pending: {
+            title: t('Almost there'),
+            text: t('Check your inbox to confirm your subscription.'),
+        },
+        subscribed: {
+            title: t('Thanks for subscribing'),
+            text: t('Watch your inbox for our next update.'),
+        },
+    }[shown?.state ?? 'none'];
 
     return (
         <section className="bg-foreground/3 py-16 sm:py-24 lg:py-32">
@@ -17,23 +34,26 @@ export function NewsletterSignup() {
                 <div className="mx-auto max-w-xl text-center">
                     <div>
                         <h2 className="text-foreground text-4xl font-semibold tracking-tight">
-                            {t('Subscribe to our newsletter')}
+                            {copy.title}
                         </h2>
                         <p className="text-muted-foreground mt-4 mb-6 text-lg">
-                            {t(
-                                'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
-                            )}
+                            {copy.text}
                         </p>
-                        <NewsletterForm />
-                        <p className="text-muted-foreground mt-4 text-sm">
-                            {t('We care about your data.')}{' '}
-                            <Link
-                                href={route('privacy')}
-                                className="hover:text-foreground underline underline-offset-2"
+                        <NewsletterForm onChange={setShown} />
+                        {!shown && (
+                            <p
+                                className="text-muted-foreground mt-4 text-sm"
+                                data-testid="newsletter-privacy"
                             >
-                                {t('Read our privacy policy.')}
-                            </Link>
-                        </p>
+                                {t('We care about your data.')}{' '}
+                                <Link
+                                    href={route('privacy')}
+                                    className="hover:text-foreground underline underline-offset-2"
+                                >
+                                    {t('Read our privacy policy.')}
+                                </Link>
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>

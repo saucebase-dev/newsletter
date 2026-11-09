@@ -8,6 +8,7 @@ use Brevo\Contacts\Requests\GetListRequest;
 use Brevo\Contacts\Types\GetListResponse;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Mockery;
+use Modules\Newsletter\Drivers\ResendDriver;
 use Modules\Newsletter\Filament\Widgets\NewsletterSubscribersWidget;
 use ReflectionClass;
 use RuntimeException;
@@ -16,6 +17,14 @@ use Tests\TestCase;
 
 class NewsletterSubscribersWidgetTest extends TestCase
 {
+    /** Pinned: the app's .env may pick another driver. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['newsletter.driver' => BrevoDriver::class]);
+    }
+
     private function stat(): Stat
     {
         $stats = (fn () => $this->getStats())->call(new NewsletterSubscribersWidget);
@@ -31,6 +40,17 @@ class NewsletterSubscribersWidgetTest extends TestCase
 
         config(['newsletter.lists.subscribers.id' => 7]);
         $this->assertTrue(NewsletterSubscribersWidget::canView());
+    }
+
+    /** The count reads Brevo's API directly; other drivers have no count. */
+    public function test_hidden_for_drivers_other_than_brevo(): void
+    {
+        config([
+            'newsletter.lists.subscribers.id' => 'seg_1',
+            'newsletter.driver' => ResendDriver::class,
+        ]);
+
+        $this->assertFalse(NewsletterSubscribersWidget::canView());
     }
 
     /** Stats band (10–19): newsletter is 14. */

@@ -1,34 +1,55 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { trans } from 'laravel-vue-i18n';
+import { computed, ref } from 'vue';
+import type { RememberedSubscription } from '../../lib/subscription';
 import NewsletterForm from './NewsletterForm.vue';
 
-/** `site::content.after` renders on every public page; the form is only for guests. */
-const page = usePage();
-const isGuest = computed(
-    () => (page.props.auth as { user?: unknown } | undefined)?.user == null,
+/** `site::content.after` renders on every public page, for guests and users alike. */
+
+/** Follows the form, so the heading stops asking someone who already signed up. */
+const shown = ref<RememberedSubscription | null>(null);
+
+const copy = computed(
+    () =>
+        ({
+            none: {
+                title: trans('Subscribe to our newsletter'),
+                text: trans(
+                    'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
+                ),
+            },
+            pending: {
+                title: trans('Almost there'),
+                text: trans('Check your inbox to confirm your subscription.'),
+            },
+            subscribed: {
+                title: trans('Thanks for subscribing'),
+                text: trans('Watch your inbox for our next update.'),
+            },
+        })[shown.value?.state ?? 'none'],
 );
 </script>
 
 <template>
-    <section v-if="isGuest" class="bg-foreground/3 py-16 sm:py-24 lg:py-32">
+    <section class="bg-foreground/3 py-16 sm:py-24 lg:py-32">
         <div class="mx-auto max-w-7xl px-6 lg:px-8">
             <div class="mx-auto max-w-xl text-center">
                 <div>
                     <h2
                         class="text-foreground text-4xl font-semibold tracking-tight"
                     >
-                        {{ $t('Subscribe to our newsletter') }}
+                        {{ copy.title }}
                     </h2>
                     <p class="text-muted-foreground mt-4 mb-6 text-lg">
-                        {{
-                            $t(
-                                'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
-                            )
-                        }}
+                        {{ copy.text }}
                     </p>
-                    <NewsletterForm />
-                    <p class="text-muted-foreground mt-4 text-sm">
+                    <NewsletterForm @change="shown = $event" />
+                    <p
+                        v-if="!shown"
+                        class="text-muted-foreground mt-4 text-sm"
+                        data-testid="newsletter-privacy"
+                    >
                         {{ $t('We care about your data.') }}
                         <Link
                             :href="route('privacy')"

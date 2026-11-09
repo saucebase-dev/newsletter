@@ -9,10 +9,12 @@ Paths are relative to `modules/newsletter/` unless they say otherwise. Commands 
 
 ## Flow
 
+Settings (`Settings\NewsletterSettings`, page `Filament\Pages\NewsletterSettings`, sort 95): `double_opt_in`, `skip_for_verified_users`. With double opt-in off, or a verified user subscribing their own account email, `store()` subscribes straight away and redirects to `status`; otherwise the flow below runs.
+
 1. `POST /newsletter/subscribe` validates `email` and `name` (`Http\Requests\SubscribeRequest`), then sends `NewsletterConfirmation` on demand and redirects back; `NewsletterForm` then swaps itself for a "Check your inbox" message with a "Use a different email" button. Nothing goes to Brevo yet.
 2. The email links to `GET /newsletter/confirm`, a temporary signed URL carrying `email` and `name`.
 3. `confirm()` checks the signature itself rather than using the `signed` middleware: a tampered link gets a 403, while an expired or already-used link renders `Status` with `state: expired` and a resend button (`POST` to the same URL).
-4. On success it calls `Newsletter::subscribeOrUpdate($email, ['OPT_IN' => true, 'FIRSTNAME', 'LASTNAME'])`. A registered user's `name` beats the typed one (`Support\SubscriberName`).
+4. On success it calls `Newsletter::subscribeOrUpdate($email, $properties, '', $options)`. `NewsletterController::attributes()` maps per driver class: name fields plus whatever stops the provider's own opt-in (MailerLite option `status: active`, Mailcoach `skip_confirmation`). A new driver needs a `match` arm there. A registered user's `name` beats the typed one (`Support\SubscriberName`).
 5. Confirm and resend redirect to `GET /newsletter/status` with a flashed `newsletter_status`. A visit with no flash redirects to `/`.
 
 A link works once. `confirm()` claims its signature with `Cache::add` (atomic, kept for
@@ -26,18 +28,20 @@ query string only (`query()`, never `input()`): the signature doesn't cover a re
 |-------|-------|
 | Provider | `NewsletterServiceProvider` (`replaceConfig` over Spatie's defaults) |
 | Controller | `NewsletterController` |
+| Driver | `Drivers/ResendDriver` (Resend contacts, list = segment ID; unsubscribe leaves the segment) |
 | Mail | `Notifications/NewsletterConfirmation` |
-| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo `totalSubscribers`, cached 5 min; hidden until a list is configured, `—` when Brevo fails; sort 14, half width) |
-| Pages | `resources/js/{vue,react}/pages/Status` |
-| Components | `NewsletterForm`, exported by name from `resources/js/{vue,react}/index.ts`; `NewsletterSignup` wraps it for guests only and is registered in the `bottom` global slot by `app.ts` |
+| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo only, hidden for any other driver; `totalSubscribers`, cached 5 min; hidden until a list is configured, `—` when Brevo fails; sort 14, half width) |
+| Pages | `resources/js/{vue,react}/pages/Status` (writes the outcome to `lib/subscription`) |
+| Browser memory | `resources/js/lib/subscription.ts` (`remember`/`recall`/`forget`, localStorage key `newsletter`): the form shows "Check your inbox" or "You're subscribed" after a reload. A hint only, never checked against the provider. Vitest: `npx vitest run modules/newsletter` |
+| Components | `NewsletterForm`, exported by name from `resources/js/{vue,react}/index.ts`; `NewsletterForm` emits `change` (React `onChange`) with its shown state; `NewsletterSignup` follows it to swap the heading ("Almost there" / "Thanks for subscribing") and hide the privacy line. `NewsletterSignup` wraps it for everyone (signed-in users too: an account doesn't mean a subscription) and is registered in the `bottom` global slot by `app.ts` |
 
 ## Config
 
-`NEWSLETTER_API_KEY` and `NEWSLETTER_LIST_ID` are required. `NEWSLETTER_DRIVER` defaults to Spatie's `BrevoDriver`, and `NEWSLETTER_CONFIRMATION_EXPIRY_MINUTES` defaults to 7 days.
+`NEWSLETTER_DRIVER` is a name (`brevo` default, `resend`, `mailchimp`, `mailerlite`, `mailcoach`, `none`) that `config/config.php` maps to the class Spatie reads from `newsletter.driver`; a `Driver` class name also works; anything else throws at config load. `NEWSLETTER_API_KEY`, `NEWSLETTER_LIST_ID` (provider's list: Resend segment, MailerLite group, …), optional `NEWSLETTER_ENDPOINT` and `NEWSLETTER_CONFIRMATION_EXPIRY_MINUTES` (7 days). The provider replaces Spatie's config (`replaceConfig`): both merge into `newsletter` and load order would decide the winner.
 
 ## Testing
 
-Fake Brevo at the facade (`Newsletter::shouldReceive(...)`). For the widget, bind a mocked `BrevoDriver` as `newsletter`. Module pages fail Inertia's file check, so assert with `component('Newsletter::Status', false)`.
+Tests that expect Brevo fields pin `config(['newsletter.driver' => BrevoDriver::class])` in `setUp`, because the app's `.env` may pick another driver. Settings need `RefreshDatabase`; change them with `app(NewsletterSettings::class)->fill([...])->save()`. Fake Brevo at the facade (`Newsletter::shouldReceive(...)`). For the widget, bind a mocked `BrevoDriver` as `newsletter`. `ResendDriverTest` builds a real `Resend\Client` on a fake `Transporter` and asserts the requests sent. Module pages fail Inertia's file check, so assert with `component('Newsletter::Status', false)`.
 
 ```bash
 php artisan test modules/newsletter/tests

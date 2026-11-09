@@ -9,9 +9,15 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Newsletter\Drivers\ResendDriver;
 use Modules\Newsletter\Http\Requests\SubscribeRequest;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
+use Modules\Newsletter\Settings\NewsletterSettings;
 use Modules\Newsletter\Support\SubscriberName;
+use Spatie\Newsletter\Drivers\MailChimpDriver;
+use Spatie\Newsletter\Drivers\MailcoachDriver;
+use Spatie\Newsletter\Drivers\MailerLiteDriver;
+use Spatie\Newsletter\Drivers\NullDriver;
 use Spatie\Newsletter\Facades\Newsletter;
 use Throwable;
 
@@ -19,7 +25,21 @@ class NewsletterController
 {
     public function store(SubscribeRequest $request): RedirectResponse
     {
-        $this->sendConfirmation($request->validated('email'), $request->validated('name'));
+        $email = $request->validated('email');
+        $name = $request->validated('name');
+        $settings = app(NewsletterSettings::class);
+        $user = $request->user();
+
+        if (! $settings->double_opt_in) {
+            return $this->toStatus($this->subscribe($email, $name) ? 'confirmed' : 'failed', $email);
+        }
+
+        // Their account already proved the address: a confirmation email would add nothing.
+        if ($settings->skip_for_verified_users && $user?->hasVerifiedEmail() && strcasecmp($user->email, $email) === 0) {
+            return $this->toStatus($this->subscribe($user->email, $name) ? 'confirmed' : 'failed', $user->email);
+        }
+
+        $this->sendConfirmation($email, $name);
 
         return back();
     }
@@ -60,14 +80,9 @@ class NewsletterController
         }
 
         [$email, $typedName] = $this->signedSubscriber($request);
-        $attributes = ['OPT_IN' => true];
-
-        if ($name = SubscriberName::for($email, $typedName)) {
-            [$attributes['FIRSTNAME'], $attributes['LASTNAME']] = $name;
-        }
 
         try {
-            $result = Newsletter::subscribeOrUpdate($email, $attributes);
+            $result = $this->subscribe($email, $typedName);
         } catch (Throwable $e) {
             Cache::forget($usedKey);
 
@@ -75,11 +90,42 @@ class NewsletterController
         }
 
         // A provider hiccup must not burn the link: let the same link try again.
-        if ($result === false) {
+        if (! $result) {
             Cache::forget($usedKey);
         }
 
-        return $this->toStatus($result === false ? 'failed' : 'confirmed', $email);
+        return $this->toStatus($result ? 'confirmed' : 'failed', $email);
+    }
+
+    private function subscribe(string $email, ?string $typedName): bool
+    {
+        [$properties, $options] = $this->attributes(SubscriberName::for($email, $typedName));
+
+        return Newsletter::subscribeOrUpdate($email, $properties, '', $options) !== false;
+    }
+
+    /**
+     * Each provider's name fields, plus whatever stops it sending an opt-in
+     * email of its own: opt-in, double or not, is decided here. MailChimp
+     * and Resend drivers mark contacts subscribed themselves.
+     *
+     * @param  array{0?: string, 1?: string}  $name
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>} [properties, options]
+     */
+    private function attributes(array $name): array
+    {
+        $driver = config('newsletter.driver');
+        $names = fn (string $first, string $last): array => $name ? [$first => $name[0], $last => $name[1]] : [];
+
+        return match (true) {
+            is_a($driver, NullDriver::class, true) => [[], []],
+            is_a($driver, ResendDriver::class, true) => [$names('first_name', 'last_name'), []],
+            is_a($driver, MailChimpDriver::class, true) => [$names('FNAME', 'LNAME'), []],
+            // MailerLite nests properties under `fields`; status belongs at the top level.
+            is_a($driver, MailerLiteDriver::class, true) => [$names('name', 'last_name'), ['status' => 'active']],
+            is_a($driver, MailcoachDriver::class, true) => [[...$names('first_name', 'last_name'), 'skip_confirmation' => true], []],
+            default => [$names('FIRSTNAME', 'LASTNAME'), []],
+        };
     }
 
     /**

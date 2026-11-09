@@ -2,6 +2,9 @@ import { Button } from '@/components/ui/button';
 import CardLayout from '@/layouts/CardLayout';
 import { Form } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
+import { Check, Clock, Mail, TriangleAlert } from 'lucide-react';
+import { useEffect } from 'react';
+import { remember } from '../../lib/subscription';
 
 interface StatusProps {
     state: 'pending' | 'confirmed' | 'expired' | 'failed';
@@ -12,11 +15,25 @@ interface StatusProps {
 export default function Status({ state, email, resendUrl }: StatusProps) {
     const t = useT();
 
+    // So the signup form shows this outcome on the next page too.
+    useEffect(() => {
+        if (email && (state === 'pending' || state === 'confirmed')) {
+            remember(state === 'confirmed' ? 'subscribed' : 'pending', email);
+        }
+    }, [state, email]);
+
     const title = {
         pending: t('Check your inbox'),
         confirmed: t("You're subscribed"),
         expired: t('Confirmation link no longer valid'),
         failed: t('Something went wrong'),
+    }[state];
+
+    const Icon = {
+        pending: Mail,
+        confirmed: Check,
+        expired: Clock,
+        failed: TriangleAlert,
     }[state];
 
     const description = {
@@ -40,6 +57,14 @@ export default function Status({ state, email, resendUrl }: StatusProps) {
     return (
         <CardLayout
             title={title}
+            icon={
+                <span
+                    className={`flex size-12 items-center justify-center rounded-full ${state === 'failed' || state === 'expired' ? 'bg-destructive' : 'bg-primary'}`}
+                    data-testid="newsletter-status-icon"
+                >
+                    <Icon className="size-6 text-white" />
+                </span>
+            }
             description={description}
             outside={
                 <a

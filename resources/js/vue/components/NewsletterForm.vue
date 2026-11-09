@@ -3,49 +3,106 @@ import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { trans } from 'laravel-vue-i18n';
+import { computed, onMounted, ref, watch } from 'vue';
+import IconCheck from '~icons/lucide/check';
+import IconMail from '~icons/lucide/mail';
+import {
+    afterSubmit,
+    forget,
+    recall,
+    type RememberedSubscription,
+} from '../../lib/subscription';
+
+const emit = defineEmits<{
+    /** The shown state changed, so a wrapping section can follow it. */
+    change: [shown: RememberedSubscription | null];
+}>();
 
 const form = useForm({ name: '', email: '' });
 
-/** The address the confirmation went to; set, it replaces the form. */
-const sentTo = ref<string | null>(null);
+/** This browser's last signup; set, it replaces the form. */
+const shown = ref<RememberedSubscription | null>(null);
+
+// On mount, not at setup: SSR has no localStorage, and the markup must match.
+onMounted(() => {
+    shown.value = recall();
+});
+
+watch(shown, (value) => emit('change', value));
+
+/** Split around `:email` so the address can be styled inside the sentence. */
+const emailLine = computed(() =>
+    (shown.value?.state === 'pending'
+        ? trans('We sent a confirmation link to :email.')
+        : trans(':email is on the list.')
+    ).split(':email'),
+);
 
 function subscribe() {
+    const email = form.email;
+
     form.post(route('newsletter.subscribe'), {
         preserveScroll: true,
         preserveState: true,
-        onSuccess: () => {
-            sentTo.value = form.email;
+        onSuccess: (page) => {
+            const pending = afterSubmit(page.component, email);
+
+            if (pending) {
+                shown.value = pending;
+            }
             form.reset();
         },
     });
+}
+
+function useAnotherEmail() {
+    forget();
+    shown.value = null;
 }
 </script>
 
 <template>
     <div
-        v-if="sentTo"
-        class="mx-auto flex max-w-xl flex-col items-center gap-2"
-        data-testid="newsletter-sent"
+        v-if="shown"
+        class="mx-auto flex max-w-xl flex-col items-center gap-3"
+        :data-testid="
+            shown.state === 'pending'
+                ? 'newsletter-sent'
+                : 'newsletter-subscribed'
+        "
     >
-        <p class="text-foreground text-base font-semibold">
-            {{ $t('Check your inbox') }}
-        </p>
+        <span
+            class="bg-primary flex size-12 items-center justify-center rounded-full"
+            data-testid="newsletter-state-icon"
+        >
+            <component
+                :is="shown.state === 'pending' ? IconMail : IconCheck"
+                class="size-6 text-white"
+            />
+        </span>
         <p class="text-muted-foreground text-sm">
-            {{
-                $t(
-                    'We sent a confirmation link to :email. Click it to finish signing up.',
-                    { email: sentTo },
-                )
-            }}
+            {{ emailLine[0]
+            }}<strong class="text-foreground font-semibold">{{
+                shown.email
+            }}</strong
+            >{{ emailLine[1] }}
+            <template v-if="shown.state === 'pending'">
+                <br />
+                {{ $t('Click it to finish signing up.') }}
+            </template>
         </p>
         <button
             type="button"
             class="text-muted-foreground hover:text-foreground cursor-pointer text-sm underline underline-offset-2"
             data-testid="newsletter-change-email"
-            @click="sentTo = null"
+            @click="useAnotherEmail"
         >
-            {{ $t('Use a different email') }}
+            {{
+                shown.state === 'pending'
+                    ? $t('Use a different email')
+                    : $t('Subscribe another email')
+            }}
         </button>
     </div>
     <form
@@ -59,7 +116,7 @@ function subscribe() {
             {{ $t('Email address') }}
         </label>
         <InputGroup
-            class="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto rounded-full shadow-none"
+            class="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto overflow-hidden rounded-full shadow-none"
         >
             <InputGroupInput
                 id="newsletter-name"

@@ -6,6 +6,8 @@ use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\Driver;
 use Throwable;
 
 class NewsletterSubscribersWidget extends BaseWidget
@@ -22,7 +24,9 @@ class NewsletterSubscribersWidget extends BaseWidget
 
     public static function canView(): bool
     {
-        return filled(config('newsletter.lists.subscribers.id'));
+        // Brevo only: the count reads Brevo's API, the driver interface has none.
+        return is_a(config('newsletter.driver'), BrevoDriver::class, true)
+            && filled(config('newsletter.lists.subscribers.id'));
     }
 
     protected function getStats(): array
@@ -40,20 +44,26 @@ class NewsletterSubscribersWidget extends BaseWidget
     private function subscriberCount(): ?int
     {
         $listId = config('newsletter.lists.subscribers.id');
+        $driver = $this->driver();
 
-        if (blank($listId)) {
+        if (blank($listId) || ! $driver instanceof BrevoDriver) {
             return null;
         }
 
-        return Cache::remember('newsletter.brevo.total_subscribers', now()->addMinutes(5), function () use ($listId): ?int {
+        return Cache::remember('newsletter.brevo.total_subscribers', now()->addMinutes(5), function () use ($listId, $driver): ?int {
             try {
-                // Brevo-only: any other driver's API throws here and shows the dash.
-                return app('newsletter')->getApi()->contacts->getList((int) $listId)?->totalSubscribers;
+                return $driver->getApi()->contacts->getList((int) $listId)?->totalSubscribers;
             } catch (Throwable $e) {
                 Log::warning('Failed to fetch Brevo subscriber count.', ['exception' => $e]);
 
                 return null;
             }
         });
+    }
+
+    /** Any configured driver; typed as the interface so analysis doesn't depend on .env. */
+    private function driver(): Driver
+    {
+        return app('newsletter');
     }
 }
