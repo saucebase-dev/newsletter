@@ -30,7 +30,7 @@ query string only (`query()`, never `input()`): the signature doesn't cover a re
 | Controller | `NewsletterController` |
 | Driver | `Drivers/ResendDriver` (Resend contacts, list = segment ID; unsubscribe leaves the segment) |
 | Mail | `Notifications/NewsletterConfirmation` |
-| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo only, hidden for any other driver; `totalSubscribers`, cached 5 min; hidden until a list is configured, `—` when Brevo fails; sort 14, half width) |
+| Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo only, hidden for any other driver; `totalSubscribers`, cached 5 min; hidden until an API key and a list are configured, `—` when Brevo fails; sort 14, half width) |
 | Pages | `resources/js/{vue,react}/pages/Status` (writes the outcome to `lib/subscription`) |
 | Browser memory | `resources/js/lib/subscription.ts` (`remember`/`recall`/`forget`, localStorage key `newsletter`): the form shows "Check your inbox" or "You're subscribed" after a reload. A hint only, never checked against the provider. Vitest: `npx vitest run modules/newsletter` |
 | Components | `NewsletterForm`, exported by name from `resources/js/{vue,react}/index.ts`; `NewsletterForm` emits `change` (React `onChange`) with its shown state; `NewsletterSignup` follows it to swap the heading ("Almost there" / "Thanks for subscribing") and hide the privacy line. Once signed up, the state icon leads: the form's `heading` slot (React prop) renders under the icon, and `NewsletterSignup` moves its title there. `NewsletterSignup` wraps it for everyone (signed-in users too: an account doesn't mean a subscription) and is registered in the `bottom` global slot by `app.ts` |
