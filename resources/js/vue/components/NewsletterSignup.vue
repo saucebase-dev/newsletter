@@ -36,15 +36,29 @@ const copy = computed(
         <div class="mx-auto max-w-7xl px-6 lg:px-8">
             <div class="mx-auto max-w-xl text-center">
                 <div>
-                    <h2
-                        class="text-foreground text-4xl font-semibold tracking-tight"
-                    >
-                        {{ copy.title }}
-                    </h2>
-                    <p class="text-muted-foreground mt-4 mb-6 text-lg">
-                        {{ copy.text }}
-                    </p>
-                    <NewsletterForm @change="shown = $event" />
+                    <template v-if="!shown">
+                        <h2
+                            class="text-foreground text-4xl font-semibold tracking-tight"
+                        >
+                            {{ copy.title }}
+                        </h2>
+                        <p class="text-muted-foreground mt-4 mb-6 text-lg">
+                            {{ copy.text }}
+                        </p>
+                    </template>
+                    <NewsletterForm @change="shown = $event">
+                        <!-- Signed up: the icon leads, so the title moves under it. -->
+                        <template #heading>
+                            <h2
+                                class="text-foreground mt-3 text-4xl font-semibold tracking-tight"
+                            >
+                                {{ copy.title }}
+                            </h2>
+                            <p class="text-muted-foreground mb-3 text-xl">
+                                {{ copy.text }}
+                            </p>
+                        </template>
+                    </NewsletterForm>
                     <p
                         v-if="!shown"
                         class="text-muted-foreground mt-4 text-sm"

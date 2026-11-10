@@ -33,13 +33,30 @@ export function NewsletterSignup() {
             <div className="mx-auto max-w-7xl px-6 lg:px-8">
                 <div className="mx-auto max-w-xl text-center">
                     <div>
-                        <h2 className="text-foreground text-4xl font-semibold tracking-tight">
-                            {copy.title}
-                        </h2>
-                        <p className="text-muted-foreground mt-4 mb-6 text-lg">
-                            {copy.text}
-                        </p>
-                        <NewsletterForm onChange={setShown} />
+                        {!shown && (
+                            <>
+                                <h2 className="text-foreground text-4xl font-semibold tracking-tight">
+                                    {copy.title}
+                                </h2>
+                                <p className="text-muted-foreground mt-4 mb-6 text-lg">
+                                    {copy.text}
+                                </p>
+                            </>
+                        )}
+                        <NewsletterForm
+                            onChange={setShown}
+                            // Signed up: the icon leads, so the title moves under it.
+                            heading={
+                                <>
+                                    <h2 className="text-foreground mt-3 text-4xl font-semibold tracking-tight">
+                                        {copy.title}
+                                    </h2>
+                                    <p className="text-muted-foreground mb-3 text-xl">
+                                        {copy.text}
+                                    </p>
+                                </>
+                            }
+                        />
                         {!shown && (
                             <p
                                 className="text-muted-foreground mt-4 text-sm"

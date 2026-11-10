@@ -4,7 +4,7 @@ import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
 import { Check, Mail } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
     afterSubmit,
     forget,
@@ -15,9 +15,14 @@ import {
 interface NewsletterFormProps {
     /** The shown state changed, so a wrapping section can follow it. */
     onChange?: (shown: RememberedSubscription | null) => void;
+    /** Under the icon once signed up: a wrapping section puts its title here. */
+    heading?: ReactNode;
 }
 
-export function NewsletterForm({ onChange }: NewsletterFormProps = {}) {
+export function NewsletterForm({
+    onChange,
+    heading,
+}: NewsletterFormProps = {}) {
     const t = useT();
     const form = useForm({ name: '', email: '' });
 
@@ -71,16 +76,17 @@ export function NewsletterForm({ onChange }: NewsletterFormProps = {}) {
                     }
                 >
                     <span
-                        className="bg-primary flex size-12 items-center justify-center rounded-full"
+                        className="bg-primary flex size-16 items-center justify-center rounded-full"
                         data-testid="newsletter-state-icon"
                     >
                         {shown.state === 'pending' ? (
-                            <Mail className="size-6 text-white" />
+                            <Mail className="size-8 text-white" />
                         ) : (
-                            <Check className="size-6 text-white" />
+                            <Check className="size-8 text-white" />
                         )}
                     </span>
-                    <p className="text-muted-foreground text-sm">
+                    {heading}
+                    <p className="text-muted-foreground text-base">
                         {emailLine[0]}
                         <strong className="text-foreground font-semibold">
                             {shown.email}
@@ -95,7 +101,7 @@ export function NewsletterForm({ onChange }: NewsletterFormProps = {}) {
                     </p>
                     <button
                         type="button"
-                        className="text-muted-foreground hover:text-foreground cursor-pointer text-sm underline underline-offset-2"
+                        className="text-muted-foreground hover:text-foreground cursor-pointer text-base underline underline-offset-2"
                         data-testid="newsletter-change-email"
                         onClick={useAnotherEmail}
                     >

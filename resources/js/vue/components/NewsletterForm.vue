@@ -73,15 +73,17 @@ function useAnotherEmail() {
         "
     >
         <span
-            class="bg-primary flex size-12 items-center justify-center rounded-full"
+            class="bg-primary flex size-16 items-center justify-center rounded-full"
             data-testid="newsletter-state-icon"
         >
             <component
                 :is="shown.state === 'pending' ? IconMail : IconCheck"
-                class="size-6 text-white"
+                class="size-8 text-white"
             />
         </span>
-        <p class="text-muted-foreground text-sm">
+        <!-- Under the icon: a wrapping section puts its title here. -->
+        <slot name="heading" />
+        <p class="text-muted-foreground text-base">
             {{ emailLine[0]
             }}<strong class="text-foreground font-semibold">{{
                 shown.email
@@ -94,7 +96,7 @@ function useAnotherEmail() {
         </p>
         <button
             type="button"
-            class="text-muted-foreground hover:text-foreground cursor-pointer text-sm underline underline-offset-2"
+            class="text-muted-foreground hover:text-foreground cursor-pointer text-base underline underline-offset-2"
             data-testid="newsletter-change-email"
             @click="useAnotherEmail"
         >
