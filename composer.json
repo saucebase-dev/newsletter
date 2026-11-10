@@ -27,6 +27,9 @@
         "vue",
         "react"
       ]
+    },
+    "branch-alias": {
+      "dev-dev": "0.1.x-dev"
     }
   },
   "autoload": {
