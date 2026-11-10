@@ -14,9 +14,9 @@ tasks:
 
     # ── Database ──────────────────────────────────────────────────
 
-    db:seed:demo:
+    db:seed:showcase:
         desc: Seed the Newsletter module with sample content
-        cmd: '{{.APP}} php artisan modules:seed --module=newsletter --demo'
+        cmd: '{{.APP}} php artisan modules:seed --module=newsletter --state=showcase'
 
     # ── Code Generation ────────────────────────────────────────────
 
