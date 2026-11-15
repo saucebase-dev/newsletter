@@ -14,7 +14,7 @@
     "spatie/laravel-newsletter": "^5.5",
     "getbrevo/brevo-php": "^5.0.2",
     "resend/resend-php": "^1.18",
-    "saucebase/core": "^2.8"
+    "saucebase/core": "^3.0"
   },
   "extra": {
     "laravel": {
