@@ -9,14 +9,28 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Modules\Newsletter\Drivers\ResendDriver;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\MailChimpDriver;
+use Spatie\Newsletter\Drivers\MailcoachDriver;
+use Spatie\Newsletter\Drivers\MailerLiteDriver;
+use Spatie\Newsletter\Drivers\NullDriver;
 use Spatie\Newsletter\Facades\Newsletter;
 use Tests\TestCase;
 
 class NewsletterConfirmationTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** Pinned: the app's .env may pick another driver. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['newsletter.driver' => BrevoDriver::class]);
+    }
 
     /**
      * @param  array<string, string>  $extra
@@ -41,9 +55,9 @@ class NewsletterConfirmationTest extends TestCase
     public static function attributeProvider(): array
     {
         return [
-            'no name' => [[], ['OPT_IN' => true]],
-            'full name' => [['name' => 'Jane Doe'], ['OPT_IN' => true, 'FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe']],
-            'one-word name leaves LASTNAME empty' => [['name' => 'Prince'], ['OPT_IN' => true, 'FIRSTNAME' => 'Prince', 'LASTNAME' => '']],
+            'no name' => [[], []],
+            'full name' => [['name' => 'Jane Doe'], ['FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe']],
+            'one-word name leaves LASTNAME empty' => [['name' => 'Prince'], ['FIRSTNAME' => 'Prince', 'LASTNAME' => '']],
         ];
     }
 
@@ -56,12 +70,51 @@ class NewsletterConfirmationTest extends TestCase
     {
         Newsletter::shouldReceive('subscribeOrUpdate')
             ->once()
-            ->with('subscriber@example.com', $expected)
+            ->with('subscriber@example.com', $expected, '', [])
             ->andReturn(['email' => 'subscriber@example.com']);
 
         $this->get($this->confirmationUrl('subscriber@example.com', $extra))
             ->assertRedirect(route('newsletter.status'))
             ->assertSessionHas('newsletter_status', ['state' => 'confirmed', 'email' => 'subscriber@example.com']);
+    }
+
+    /**
+     * Each provider names the fields its own way, and every one must hear the
+     * contact is already confirmed, or it sends its own opt-in email.
+     *
+     * @return array<string, array{0: class-string, 1: array<string, mixed>, 2: array<string, mixed>}>
+     */
+    public static function driverProvider(): array
+    {
+        return [
+            'brevo' => [BrevoDriver::class, ['FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe'], []],
+            'resend' => [ResendDriver::class, ['first_name' => 'Jane', 'last_name' => 'Doe'], []],
+            'mailchimp' => [MailChimpDriver::class, ['FNAME' => 'Jane', 'LNAME' => 'Doe'], []],
+            'mailerlite: status is an option, not a field' => [MailerLiteDriver::class, ['name' => 'Jane', 'last_name' => 'Doe'], ['status' => 'active']],
+            'mailcoach' => [MailcoachDriver::class, ['first_name' => 'Jane', 'last_name' => 'Doe', 'skip_confirmation' => true], []],
+            'null' => [NullDriver::class, [], []],
+        ];
+    }
+
+    /**
+     * @param  class-string  $driver
+     * @param  array<string, mixed>  $properties
+     * @param  array<string, mixed>  $options
+     */
+    #[DataProvider('driverProvider')]
+    public function test_confirming_sends_each_drivers_own_fields(string $driver, array $properties, array $options): void
+    {
+        Newsletter::shouldReceive('subscribeOrUpdate')
+            ->once()
+            ->with('subscriber@example.com', $properties, '', $options)
+            ->andReturn(['email' => 'subscriber@example.com']);
+
+        // After mocking: the mock resolves the configured driver once, and the
+        // MailChimp, MailerLite and Mailcoach SDKs aren't installed.
+        config(['newsletter.driver' => $driver]);
+
+        $this->get($this->confirmationUrl('subscriber@example.com', ['name' => 'Jane Doe']))
+            ->assertRedirect(route('newsletter.status'));
     }
 
     public function test_a_registered_users_name_beats_the_one_typed_into_the_form(): void
@@ -70,7 +123,7 @@ class NewsletterConfirmationTest extends TestCase
 
         Newsletter::shouldReceive('subscribeOrUpdate')
             ->once()
-            ->with($user->email, ['OPT_IN' => true, 'FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe'])
+            ->with($user->email, ['FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe'], '', [])
             ->andReturn(['email' => $user->email]);
 
         $this->get($this->confirmationUrl($user->email, ['name' => 'Someone Else']))
@@ -135,7 +188,7 @@ class NewsletterConfirmationTest extends TestCase
     {
         Newsletter::shouldReceive('subscribeOrUpdate')
             ->once()
-            ->with('subscriber@example.com', ['OPT_IN' => true])
+            ->with('subscriber@example.com', [], '', [])
             ->andReturn(['email' => 'subscriber@example.com']);
 
         $this->json('GET', $this->confirmationUrl('subscriber@example.com'), ['email' => 'attacker@example.com'])

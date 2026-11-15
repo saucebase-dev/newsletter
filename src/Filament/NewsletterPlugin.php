@@ -4,6 +4,7 @@ namespace Modules\Newsletter\Filament;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Modules\Newsletter\Filament\Pages\NewsletterSettings;
 use Saucebase\Core\Filament\ModulePlugin;
 
 class NewsletterPlugin implements Plugin
@@ -22,6 +23,6 @@ class NewsletterPlugin implements Plugin
 
     public function boot(Panel $panel): void
     {
-        //
+        $panel->pages([NewsletterSettings::class]);
     }
 }
