@@ -27,7 +27,7 @@ class NewsletterSubscribersWidget extends BaseWidget
         // Brevo only: the count reads Brevo's API, the driver interface has none.
         return is_a(config('newsletter.driver'), BrevoDriver::class, true)
             && filled(config('newsletter.lists.subscribers.id'))
-            && filled(config('newsletter.api_key'));
+            && filled(config('newsletter.driver_arguments.api_key'));
     }
 
     protected function getStats(): array

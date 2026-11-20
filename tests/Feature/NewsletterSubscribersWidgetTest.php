@@ -22,7 +22,7 @@ class NewsletterSubscribersWidgetTest extends TestCase
     {
         parent::setUp();
 
-        config(['newsletter.driver' => BrevoDriver::class, 'newsletter.api_key' => 'key']);
+        config(['newsletter.driver' => BrevoDriver::class, 'newsletter.driver_arguments.api_key' => 'key']);
     }
 
     private function stat(): Stat
@@ -45,7 +45,7 @@ class NewsletterSubscribersWidgetTest extends TestCase
     /** Without a key the count can never load: hidden, not a dash saying Brevo isn't configured. */
     public function test_hidden_without_an_api_key(): void
     {
-        config(['newsletter.lists.subscribers.id' => 7, 'newsletter.api_key' => null]);
+        config(['newsletter.lists.subscribers.id' => 7, 'newsletter.driver_arguments.api_key' => null]);
 
         $this->assertFalse(NewsletterSubscribersWidget::canView());
     }
