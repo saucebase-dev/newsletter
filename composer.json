@@ -1,6 +1,6 @@
 {
   "name": "saucebase/newsletter",
-  "description": "Double opt-in newsletter signups backed by spatie/laravel-newsletter (Brevo or Resend).",
+  "description": "Newsletter signups for Saucebase: a double opt-in subscribe form and status page, synced to your Brevo or Resend list through spatie/laravel-newsletter. Vue and React.",
   "type": "saucebase-module",
   "license": "proprietary",
   "version": "v0.2.1",
