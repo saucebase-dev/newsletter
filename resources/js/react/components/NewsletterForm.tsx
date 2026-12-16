@@ -49,6 +49,7 @@ export function NewsletterForm({
                     setShown(pending);
                     // Said once, here: the form can't tell when they confirm from their mail app.
                     toast.info(t('Check your inbox'), {
+                        testId: 'newsletter-confirm-toast',
                         description: t(
                             'We sent a confirmation link to :email. Click it to finish signing up.',
                             { email },

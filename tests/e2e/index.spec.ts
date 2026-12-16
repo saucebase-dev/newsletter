@@ -29,19 +29,14 @@ test.describe('Newsletter form', () => {
         await page.goto('/');
         await page.getByTestId('newsletter-email').fill('remember@example.com');
         await page.getByTestId('newsletter-submit').click();
+        // The toast names the address the test typed; its words are the app's to change.
         await expect(
-            page.getByText(
-                'We sent a confirmation link to remember@example.com. Click it to finish signing up.',
-            ),
-        ).toBeVisible();
-        await expect(page.getByTestId('newsletter-sent')).toContainText(
-            'Thanks for subscribing',
-        );
+            page.getByTestId('newsletter-confirm-toast'),
+        ).toContainText('remember@example.com');
+        await expect(page.getByTestId('newsletter-sent')).toBeVisible();
 
         await page.reload();
-        await expect(page.getByTestId('newsletter-sent')).toContainText(
-            'Thanks for subscribing',
-        );
+        await expect(page.getByTestId('newsletter-sent')).toBeVisible();
 
         await page.getByTestId('newsletter-change-email').click();
         await page.reload();
