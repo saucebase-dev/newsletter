@@ -18,15 +18,13 @@ export function NewsletterSignup() {
                 'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
             ),
         },
-        pending: {
-            title: t('Almost there'),
-            text: t('Check your inbox to confirm your subscription.'),
-        },
+        // Pending looks the same: the confirmation step was a toast, and this
+        // section can't tell when they confirm from their mail app.
         subscribed: {
             title: t('Thanks for subscribing'),
             text: t('Watch your inbox for our next update.'),
         },
-    }[shown?.state ?? 'none'];
+    }[shown ? 'subscribed' : 'none'];
 
     return (
         <section className="bg-foreground/3 py-16 sm:py-24 lg:py-32">

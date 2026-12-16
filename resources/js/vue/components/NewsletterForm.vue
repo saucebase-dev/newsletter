@@ -5,8 +5,8 @@ import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onMounted, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import IconCheck from '~icons/lucide/check';
-import IconMail from '~icons/lucide/mail';
 import {
     afterSubmit,
     forget,
@@ -33,10 +33,7 @@ watch(shown, (value) => emit('change', value));
 
 /** Split around `:email` so the address can be styled inside the sentence. */
 const emailLine = computed(() =>
-    (shown.value?.state === 'pending'
-        ? trans('We sent a confirmation link to :email.')
-        : trans(':email is on the list.')
-    ).split(':email'),
+    trans(':email is on the list.').split(':email'),
 );
 
 function subscribe() {
@@ -50,6 +47,14 @@ function subscribe() {
 
             if (pending) {
                 shown.value = pending;
+                // Said once, here: the form can't tell when they confirm from their mail app.
+                toast.info(trans('Check your inbox'), {
+                    testId: 'newsletter-confirm-toast',
+                    description: trans(
+                        'We sent a confirmation link to :email. Click it to finish signing up.',
+                        { email },
+                    ),
+                });
             }
             form.reset();
         },
@@ -76,23 +81,19 @@ function useAnotherEmail() {
             class="bg-primary flex size-16 items-center justify-center rounded-full"
             data-testid="newsletter-state-icon"
         >
-            <component
-                :is="shown.state === 'pending' ? IconMail : IconCheck"
-                class="size-8 text-white"
-            />
+            <IconCheck class="size-8 text-white" />
         </span>
         <!-- Under the icon: a wrapping section puts its title here. -->
         <slot name="heading" />
-        <p class="text-muted-foreground text-base">
+        <p
+            v-if="shown.state === 'subscribed'"
+            class="text-muted-foreground text-base"
+        >
             {{ emailLine[0]
             }}<strong class="text-foreground font-semibold">{{
                 shown.email
             }}</strong
             >{{ emailLine[1] }}
-            <template v-if="shown.state === 'pending'">
-                <br />
-                {{ $t('Click it to finish signing up.') }}
-            </template>
         </p>
         <button
             type="button"
