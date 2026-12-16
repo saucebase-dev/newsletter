@@ -19,15 +19,13 @@ const copy = computed(
                     'Get the latest news and updates delivered to your inbox. No spam, unsubscribe anytime.',
                 ),
             },
-            pending: {
-                title: trans('Almost there'),
-                text: trans('Check your inbox to confirm your subscription.'),
-            },
+            // Pending looks the same: the confirmation step was a toast, and this
+            // section can't tell when they confirm from their mail app.
             subscribed: {
                 title: trans('Thanks for subscribing'),
                 text: trans('Watch your inbox for our next update.'),
             },
-        })[shown.value?.state ?? 'none'],
+        })[shown.value ? 'subscribed' : 'none'],
 );
 </script>
 

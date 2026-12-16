@@ -21,15 +21,26 @@ test.describe('Newsletter form', () => {
         await expect(page.getByTestId('newsletter-form')).toBeVisible();
     });
 
-    test('remembers a sent confirmation across reloads', async ({ page }) => {
+    // The section can't tell when they confirm from their mail app, so the step
+    // left to do is a toast and the section only thanks them.
+    test('toasts the confirmation step and remembers the thank-you', async ({
+        page,
+    }) => {
         await page.goto('/');
         await page.getByTestId('newsletter-email').fill('remember@example.com');
         await page.getByTestId('newsletter-submit').click();
-        await expect(page.getByTestId('newsletter-sent')).toBeVisible();
+        await expect(
+            page.getByText(
+                'We sent a confirmation link to remember@example.com. Click it to finish signing up.',
+            ),
+        ).toBeVisible();
+        await expect(page.getByTestId('newsletter-sent')).toContainText(
+            'Thanks for subscribing',
+        );
 
         await page.reload();
         await expect(page.getByTestId('newsletter-sent')).toContainText(
-            'remember@example.com',
+            'Thanks for subscribing',
         );
 
         await page.getByTestId('newsletter-change-email').click();
