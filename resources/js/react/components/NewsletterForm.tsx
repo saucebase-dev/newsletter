@@ -1,6 +1,5 @@
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
-import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
 import { Check } from 'lucide-react';
@@ -25,7 +24,7 @@ export function NewsletterForm({
     heading,
 }: NewsletterFormProps = {}) {
     const t = useT();
-    const form = useForm({ name: '', email: '' });
+    const form = useForm({ email: '' });
 
     /** This browser's last signup; set, it replaces the form. */
     const [shown, setShown] = useState<RememberedSubscription | null>(null);
@@ -113,30 +112,10 @@ export function NewsletterForm({
                     data-testid="newsletter-form"
                     onSubmit={subscribe}
                 >
-                    <label htmlFor="newsletter-name" className="sr-only">
-                        {t('Name')}
-                    </label>
                     <label htmlFor="newsletter-email" className="sr-only">
                         {t('Email address')}
                     </label>
                     <InputGroup className="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto overflow-hidden rounded-full shadow-none">
-                        <InputGroupInput
-                            id="newsletter-name"
-                            value={form.data.name}
-                            onChange={(e) =>
-                                form.setData('name', e.target.value)
-                            }
-                            type="text"
-                            name="name"
-                            autoComplete="given-name"
-                            disabled={form.processing}
-                            placeholder={t('Your name')}
-                            className="w-32 flex-none px-6 py-2.5 text-sm font-semibold"
-                        />
-                        <Separator
-                            orientation="vertical"
-                            className="bg-muted-foreground/20 h-5!"
-                        />
                         <InputGroupInput
                             id="newsletter-email"
                             value={form.data.email}
@@ -166,11 +145,6 @@ export function NewsletterForm({
             {form.errors.email && (
                 <p className="text-destructive mt-2 text-sm">
                     {form.errors.email}
-                </p>
-            )}
-            {form.errors.name && (
-                <p className="text-destructive mt-2 text-sm">
-                    {form.errors.name}
                 </p>
             )}
         </>

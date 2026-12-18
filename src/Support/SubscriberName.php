@@ -8,14 +8,15 @@ use Illuminate\Support\Str;
 class SubscriberName
 {
     /**
-     * [first, last] for a subscriber, or [] when unknown. A registered account
-     * is the authoritative name; what was typed into the form is the fallback.
+     * [first, last] of the registered account with this address, or [] when
+     * there is none. The form asks for no name: a typed one would reach a
+     * stranger's inbox in the confirmation email.
      *
      * @return array{0?: string, 1?: string}
      */
-    public static function for(string $email, ?string $typed = null): array
+    public static function for(string $email): array
     {
-        $name = User::where('email', $email)->value('name') ?? $typed;
+        $name = User::where('email', $email)->value('name');
 
         if (blank($name)) {
             return [];

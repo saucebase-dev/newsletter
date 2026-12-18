@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
-import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -19,7 +18,7 @@ const emit = defineEmits<{
     change: [shown: RememberedSubscription | null];
 }>();
 
-const form = useForm({ name: '', email: '' });
+const form = useForm({ email: '' });
 
 /** This browser's last signup; set, it replaces the form. */
 const shown = ref<RememberedSubscription | null>(null);
@@ -114,27 +113,12 @@ function useAnotherEmail() {
         data-testid="newsletter-form"
         @submit.prevent="subscribe"
     >
-        <label for="newsletter-name" class="sr-only">{{ $t('Name') }}</label>
         <label for="newsletter-email" class="sr-only">
             {{ $t('Email address') }}
         </label>
         <InputGroup
             class="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto overflow-hidden rounded-full shadow-none"
         >
-            <InputGroupInput
-                id="newsletter-name"
-                v-model="form.name"
-                type="text"
-                name="name"
-                autocomplete="given-name"
-                :disabled="form.processing"
-                :placeholder="$t('Your name')"
-                class="w-32 flex-none px-6 py-2.5 text-sm font-semibold"
-            />
-            <Separator
-                orientation="vertical"
-                class="bg-muted-foreground/20 h-5!"
-            />
             <InputGroupInput
                 id="newsletter-email"
                 v-model="form.email"
@@ -159,8 +143,5 @@ function useAnotherEmail() {
     </form>
     <p v-if="form.errors.email" class="text-destructive mt-2 text-sm">
         {{ form.errors.email }}
-    </p>
-    <p v-if="form.errors.name" class="text-destructive mt-2 text-sm">
-        {{ form.errors.name }}
     </p>
 </template>

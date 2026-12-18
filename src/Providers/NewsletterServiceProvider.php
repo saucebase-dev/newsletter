@@ -2,6 +2,7 @@
 
 namespace Modules\Newsletter\Providers;
 
+use Inertia\Inertia;
 use Saucebase\Core\Providers\ModuleServiceProvider;
 
 class NewsletterServiceProvider extends ModuleServiceProvider
@@ -17,5 +18,11 @@ class NewsletterServiceProvider extends ModuleServiceProvider
         parent::registerConfig();
 
         $this->replaceConfig('config/config.php', 'newsletter');
+    }
+
+    /** The signup section stays hidden until a provider is chosen. */
+    protected function shareInertiaData(): void
+    {
+        Inertia::share('newsletter.enabled', fn (): bool => filled(config('newsletter.default')));
     }
 }
