@@ -14,7 +14,9 @@ use Spatie\Newsletter\Drivers\NullDriver;
 |--------------------------------------------------------------------------
 |
 | Pick a provider by name with NEWSLETTER_DRIVER, like a cache store or
-| mailer. NEWSLETTER_LIST_ID is that provider's list: Brevo list, Resend
+| mailer. There is no default: a guessed provider gets another one's key
+| and fails every signup. Until it is set the signup section is hidden
+| and signups are refused. NEWSLETTER_LIST_ID is that provider's list: Brevo list, Resend
 | segment, MailChimp audience, MailerLite group or Mailcoach list UUID.
 | MailChimp, MailerLite and Mailcoach need their SDK installed. A Driver
 | class name works too (single quotes or none in .env).
@@ -30,16 +32,16 @@ $drivers = [
     'none' => NullDriver::class,
 ];
 
-$default = env('NEWSLETTER_DRIVER', 'brevo');
+$default = env('NEWSLETTER_DRIVER') ?: null;
 
 return [
     'name' => 'Newsletter',
 
     'default' => $default,
 
-    // Spatie reads the class from here.
+    // Spatie reads the class from here; unset boots on the null driver.
     // A class implementing Spatie's Driver works too, for custom drivers.
-    'driver' => $drivers[$default] ?? (is_a($default, Driver::class, true) ? $default : throw new InvalidArgumentException(
+    'driver' => $default === null ? NullDriver::class : $drivers[$default] ?? (is_a($default, Driver::class, true) ? $default : throw new InvalidArgumentException(
         "Unknown NEWSLETTER_DRIVER `{$default}`. Use one of: ".implode(', ', array_keys($drivers)).', or a Driver class.'
     )),
 

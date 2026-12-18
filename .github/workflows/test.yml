@@ -17,3 +17,5 @@ jobs:
             module: newsletter
             # Login, for the E2E signed-in case.
             dependencies: saucebase/auth
+            # No provider is set by default, and the signup section hides without one.
+            e2e_setup: echo "NEWSLETTER_DRIVER=none" >> .env

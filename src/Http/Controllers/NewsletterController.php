@@ -30,6 +30,10 @@ class NewsletterController
         $settings = app(NewsletterSettings::class);
         $user = $request->user();
 
+        if (! $this->ready()) {
+            return $this->toStatus('failed', $email);
+        }
+
         if (! $settings->double_opt_in) {
             return $this->toStatus($this->subscribe($email) ? 'confirmed' : 'failed', $email);
         }
@@ -99,6 +103,10 @@ class NewsletterController
 
     private function subscribe(string $email): bool
     {
+        if (! $this->ready()) {
+            return false;
+        }
+
         [$properties, $options] = $this->attributes(SubscriberName::for($email));
 
         if (Newsletter::subscribeOrUpdate($email, $properties, '', $options) !== false) {
@@ -110,6 +118,21 @@ class NewsletterController
             'driver' => config('newsletter.driver'),
             'error' => Newsletter::getLastError(),
         ]);
+
+        return false;
+    }
+
+    /**
+     * No provider chosen: nothing can be stored, and the null driver would
+     * report success for a subscriber it dropped.
+     */
+    private function ready(): bool
+    {
+        if (filled(config('newsletter.default'))) {
+            return true;
+        }
+
+        Log::error('Newsletter signup refused: NEWSLETTER_DRIVER is not set.');
 
         return false;
     }
