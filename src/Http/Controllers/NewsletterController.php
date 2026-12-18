@@ -114,9 +114,10 @@ class NewsletterController
         }
 
         // The visitor only sees "Something went wrong"; without this a wrong key or driver is invisible.
+        // A transport error quotes the request URL, so the address is cut out, plain and URL-encoded.
         Log::error('Newsletter signup refused by the provider.', [
             'driver' => config('newsletter.driver'),
-            'error' => Newsletter::getLastError(),
+            'error' => str_ireplace([$email, rawurlencode($email), urlencode($email)], '[email]', (string) Newsletter::getLastError()),
         ]);
 
         return false;

@@ -198,6 +198,21 @@ class NewsletterConfirmationTest extends TestCase
             ->assertSessionHas('newsletter_status.state', 'failed');
     }
 
+    /** A transport error quotes the request URL, which holds the address, plain or URL-encoded. */
+    public function test_the_logged_error_never_holds_the_address(): void
+    {
+        Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(false);
+        Newsletter::shouldReceive('getLastError')->once()
+            ->andReturn('cURL error 28 for https://api.resend.com/contacts/sub%2Bnews%40example.com (sub+news@example.com)');
+        Log::spy();
+
+        $this->get($this->confirmationUrl('sub+news@example.com'));
+
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn (string $message, array $context): bool => $context['error'] === 'cURL error 28 for https://api.resend.com/contacts/[email] ([email])'
+        );
+    }
+
     public function test_tampered_email_is_rejected(): void
     {
         Newsletter::shouldReceive('subscribeOrUpdate')->never();
