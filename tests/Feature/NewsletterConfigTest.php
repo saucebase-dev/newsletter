@@ -80,9 +80,24 @@ class NewsletterConfigTest extends TestCase
         $this->assertSame('7', $config['lists']['subscribers']['id']);
     }
 
-    public function test_brevo_is_the_default(): void
+    /**
+     * No provider is guessed: a guessed one gets another provider's key and fails
+     * every signup. Unset boots on the null driver, and `default` says it isn't set up.
+     *
+     * @return array<string, array{0: string|null}>
+     */
+    public static function unsetProvider(): array
     {
-        $this->assertSame(BrevoDriver::class, $this->load(['NEWSLETTER_DRIVER' => null])['driver']);
+        return ['unset' => [null], 'empty' => ['']];
+    }
+
+    #[DataProvider('unsetProvider')]
+    public function test_no_driver_is_the_default(?string $value): void
+    {
+        $config = $this->load(['NEWSLETTER_DRIVER' => $value]);
+
+        $this->assertNull($config['default']);
+        $this->assertSame(NullDriver::class, $config['driver']);
     }
 
     /** Spatie-style: a class works too, so a custom driver can be picked. */
