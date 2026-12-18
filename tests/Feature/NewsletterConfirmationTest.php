@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
@@ -55,9 +56,9 @@ class NewsletterConfirmationTest extends TestCase
     public static function attributeProvider(): array
     {
         return [
-            'no name' => [[], []],
-            'full name' => [['name' => 'Jane Doe'], ['FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe']],
-            'one-word name leaves LASTNAME empty' => [['name' => 'Prince'], ['FIRSTNAME' => 'Prince', 'LASTNAME' => '']],
+            'a stranger has no name' => [[], []],
+            // Links sent before the name field was removed still carry one, signed.
+            'a name on an old link is ignored' => [['name' => 'Jane Doe'], []],
         ];
     }
 
@@ -109,15 +110,18 @@ class NewsletterConfirmationTest extends TestCase
             ->with('subscriber@example.com', $properties, '', $options)
             ->andReturn(['email' => 'subscriber@example.com']);
 
+        // The only name there is: the registered account's.
+        User::factory()->create(['email' => 'subscriber@example.com', 'name' => 'Jane Doe']);
+
         // After mocking: the mock resolves the configured driver once, and the
         // MailChimp, MailerLite and Mailcoach SDKs aren't installed.
         config(['newsletter.driver' => $driver]);
 
-        $this->get($this->confirmationUrl('subscriber@example.com', ['name' => 'Jane Doe']))
+        $this->get($this->confirmationUrl('subscriber@example.com'))
             ->assertRedirect(route('newsletter.status'));
     }
 
-    public function test_a_registered_users_name_beats_the_one_typed_into_the_form(): void
+    public function test_a_registered_users_name_beats_one_on_an_old_link(): void
     {
         $user = User::factory()->create(['email' => 'member@example.com', 'name' => 'Jane Doe']);
 
@@ -131,25 +135,57 @@ class NewsletterConfirmationTest extends TestCase
     }
 
     /**
-     * Anyone can sign any address up, so the typed name lands in a stranger's inbox,
-     * sent from the app's own domain. It must stay plain text, never a link.
+     * Anyone can sign any address up, so nothing a visitor types may reach the email:
+     * it lands in a stranger's inbox, sent from the app's own domain.
      */
-    public function test_a_typed_name_cannot_put_a_link_into_the_email(): void
+    public function test_the_email_greets_only_registered_accounts_by_name(): void
     {
-        $html = (string) (new NewsletterConfirmation('ada@example.com', '[Verify-your-account](https://evil.example)'))
-            ->toMail(Notification::route('mail', 'ada@example.com'))
+        User::factory()->create(['email' => 'member@example.com', 'name' => 'Jane Doe']);
+
+        $render = fn (string $email): string => (string) (new NewsletterConfirmation($email))
+            ->toMail(Notification::route('mail', $email))
             ->render();
 
-        $this->assertStringNotContainsString('href="https://evil.example"', $html);
-        $this->assertStringContainsString('Verify-your-account', $html);
+        $this->assertStringContainsString('Hello Jane!', $render('member@example.com'));
+        $this->assertStringContainsString('Hello!', $render('ada@example.com'));
+    }
+
+    public function test_one_word_account_name_leaves_the_last_name_empty(): void
+    {
+        User::factory()->create(['email' => 'member@example.com', 'name' => 'Prince']);
+
+        Newsletter::shouldReceive('subscribeOrUpdate')
+            ->once()
+            ->with('member@example.com', ['FIRSTNAME' => 'Prince', 'LASTNAME' => ''], '', [])
+            ->andReturn(['email' => 'member@example.com']);
+
+        $this->get($this->confirmationUrl('member@example.com'))->assertRedirect(route('newsletter.status'));
     }
 
     public function test_failed_sync_reports_the_failed_state(): void
     {
         Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(false);
+        Newsletter::shouldReceive('getLastError')->andReturn('boom');
 
         $this->get($this->confirmationUrl('subscriber@example.com'))
             ->assertSessionHas('newsletter_status.state', 'failed');
+    }
+
+    /** The visitor only sees "Something went wrong": the provider's reason must reach the log. */
+    public function test_failed_sync_logs_the_providers_error(): void
+    {
+        Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(false);
+        Newsletter::shouldReceive('getLastError')->once()->andReturn('Key not found');
+        Log::spy();
+
+        $this->get($this->confirmationUrl('subscriber@example.com'));
+
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn (string $message, array $context): bool => $context['error'] === 'Key not found'
+                && $context['driver'] === BrevoDriver::class
+                // The address is personal data: it stays out of the log.
+                && ! str_contains(json_encode($context), 'subscriber@example.com')
+        );
     }
 
     public function test_tampered_email_is_rejected(): void
@@ -234,6 +270,7 @@ class NewsletterConfirmationTest extends TestCase
     public function test_a_failed_sync_leaves_the_link_usable(): void
     {
         Newsletter::shouldReceive('subscribeOrUpdate')->twice()->andReturn(false, ['email' => 'subscriber@example.com']);
+        Newsletter::shouldReceive('getLastError')->andReturn('boom');
 
         $url = $this->confirmationUrl('subscriber@example.com');
 
@@ -252,7 +289,8 @@ class NewsletterConfirmationTest extends TestCase
         Notification::assertSentOnDemand(
             NewsletterConfirmation::class,
             fn (NewsletterConfirmation $notification, array $_channels, object $notifiable): bool => $notifiable->routes['mail'] === 'subscriber@example.com'
-                && $notification->name === 'Jane Doe'
+                // The new link drops the name an old one carried.
+                && ! str_contains(urldecode($notification->toMail($notifiable)->actionUrl), 'Jane')
         );
     }
 

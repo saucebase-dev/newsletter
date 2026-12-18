@@ -1,24 +1,59 @@
-# Newsletter Module
+# Saucebase Newsletter
 
-Collect double opt-in signups and sync them to your email provider's list, built on [`spatie/laravel-newsletter`](https://github.com/spatie/laravel-newsletter) with its Brevo driver, or the bundled Resend driver. Ships a subscribe form and status page for Vue and React, plus a Filament widget that shows the subscriber count (Brevo only).
+<div align="center">
 
-It collects subscribers only: write and send your newsletters in the provider (Brevo).
+[![Tests](https://github.com/saucebase-dev/newsletter/actions/workflows/test.yml/badge.svg)](https://github.com/saucebase-dev/newsletter/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/saucebase-dev/newsletter)](https://github.com/saucebase-dev/newsletter/releases)
+[![Saucebase Core](https://img.shields.io/packagist/dependency-v/saucebase/newsletter/saucebase%2Fcore?label=Saucebase%20Core&color=FF6B35)](https://github.com/saucebase-dev/core)
+[![License](https://img.shields.io/github/license/saucebase-dev/newsletter)](LICENSE)
 
-This module is part of **[Saucebase](https://github.com/saucebase-dev/saucebase)**
+</div>
 
-## Setup
+> [!TIP]
+> **Full documentation:** [docs.saucebase.dev/modules/newsletter](https://docs.saucebase.dev/modules/newsletter/)
 
-Pick a provider by name and give it a key and list:
+Laravel newsletter signups for Saucebase: a double opt-in subscribe form that syncs subscribers to your email provider's list, on Vue or React.
+
+A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-ready Laravel SaaS kit. Modules are Composer packages you add to a Saucebase app; once installed, the code is yours to change.
+
+It collects subscribers only: you write and send your newsletters in the provider.
+
+## Features
+
+- **Signup section** above the footer on public pages, and a `NewsletterForm` to place anywhere
+- **Double opt-in**: a signed, one-use confirmation link, with a resend when it expires
+- **Brevo and Resend** out of the box; MailChimp, MailerLite and Mailcoach with their SDK
+- **Built on [`spatie/laravel-newsletter`](https://github.com/spatie/laravel-newsletter)**, with a bundled Resend driver
+- **Admin settings** to turn double opt-in off, or skip it for verified users
+- **Subscriber count** on the admin dashboard (Brevo only)
+- **Vue and React**
+
+## Install
+
+**New to Saucebase?** Start a new app and pick **newsletter** when it asks for modules:
+
+```bash
+curl -fsSL https://install.saucebase.dev | bash
+```
+
+It installs PHP and Composer if they're missing. With the CLI already installed, run `saucebase new my-app` instead.
+
+**Already have a Saucebase app?** Add it with:
+
+```bash
+php artisan saucebase:module-install newsletter
+npm install && npm run build
+```
+
+## Configuration
+
+Pick a provider by name and give it a key and a list:
 
 ```
 NEWSLETTER_DRIVER=brevo          # brevo (default), resend, mailchimp, mailerlite, mailcoach, none
 NEWSLETTER_API_KEY=your-api-key
 NEWSLETTER_LIST_ID=your-list-id
-NEWSLETTER_ENDPOINT=             # MailChimp and Mailcoach only, optional
-NEWSLETTER_CONFIRMATION_EXPIRY_MINUTES=10080   # optional, default 7 days
 ```
-
-`NEWSLETTER_LIST_ID` is the provider's own list:
 
 | Driver | List ID | API key |
 |---|---|---|
@@ -27,62 +62,20 @@ NEWSLETTER_CONFIRMATION_EXPIRY_MINUTES=10080   # optional, default 7 days
 | `mailchimp` | audience ID | needs `drewm/mailchimp-api` |
 | `mailerlite` | group ID | needs `mailerlite/mailerlite-php` |
 | `mailcoach` | list UUID | needs `spatie/mailcoach-sdk-php` |
-| `none` | — | stores nothing (Spatie's `NullDriver`) |
+| `none` | — | stores nothing |
 
-`NEWSLETTER_DRIVER` also takes a class implementing `Spatie\Newsletter\Drivers\Driver`, for a custom driver: `NEWSLETTER_DRIVER='App\Newsletter\MyDriver'` (single quotes or none; double quotes break on the backslashes). A custom driver gets Brevo's field names.
+Set `NEWSLETTER_DRIVER` to match your key: with the wrong driver, signups end on a "Something went wrong" page and the provider's error is in your log.
 
-The module replaces Spatie's `newsletter` config, so these are the only variables read.
+Brevo and Resend are tested against live accounts. The other three follow their Spatie driver and still need a live check.
 
-Resend: contacts get `first_name` and `last_name`. Unsubscribing removes the contact from the segment and keeps the contact, like Brevo.
+Double opt-in and "skip confirmation for verified users" are switches in the admin panel, under **Settings → Newsletter**. The confirmation email is queued, so run a queue worker.
 
-### Admin widget: Brevo only
+The [docs](https://docs.saucebase.dev/modules/newsletter/) cover the other variables, custom drivers, the fields sent to each provider, and placing the form yourself.
 
-The Filament subscriber-count widget reads Brevo's API directly, because Spatie's driver interface has no count method. With any other driver, Resend included, the widget is hidden.
+## Demo data
 
-## Admin settings
+This module has no seeders or demo data.
 
-*Settings → Newsletter* (needs `manage settings`), no release needed:
+## License
 
-| Setting | Default | Effect |
-|---|---|---|
-| Double opt-in | on | Off: a signup goes to the provider straight away, no confirmation email. Some countries require it on. |
-| Skip confirmation for verified users | on | A signed-in user with a verified email, subscribing that email, is added straight away. Only while double opt-in is on. |
-
-Driver, API key, list ID and link expiry stay in `.env`.
-
-## Usage
-
-Everyone, signed in or not, sees the signup above the footer on public pages. Place the form anywhere else too; the import is the same in Vue and React, since installing keeps only your stack's files:
-
-```vue
-<script setup lang="ts">
-import { NewsletterForm } from '@modules/newsletter/resources/js';
-</script>
-
-<template><NewsletterForm /></template>
-```
-
-```tsx
-import { NewsletterForm } from '@modules/newsletter/resources/js';
-```
-
-With double opt-in on, a signup sends a confirmation email and the address only reaches the provider after the visitor clicks the link. Each driver gets its own name fields, plus whatever stops the provider sending a second opt-in email.:
-
-| Driver | Sent |
-|---|---|
-| Brevo (default) | `FIRSTNAME`, `LASTNAME` |
-| Resend | `first_name`, `last_name` |
-| MailChimp | `FNAME`, `LNAME` (driver sets `status: subscribed`) |
-| MailerLite | `name`, `last_name`, option `status: active` |
-| Mailcoach | `first_name`, `last_name`, `skip_confirmation` |
-
-Brevo and Resend are tested against live accounts; the others follow their Spatie driver and still need a live check.
-
-Call the API directly with the facade:
-
-```php
-use Spatie\Newsletter\Facades\Newsletter;
-
-Newsletter::subscribeOrUpdate('user@example.com', ['FIRSTNAME' => 'Jane']);
-Newsletter::isSubscribed('user@example.com');
-```
+MIT. See [LICENSE](LICENSE).

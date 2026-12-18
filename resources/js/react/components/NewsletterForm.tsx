@@ -1,10 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
-import { Separator } from '@/components/ui/separator';
 import { useForm } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
-import { Check, Mail } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import {
     afterSubmit,
     forget,
@@ -24,7 +24,7 @@ export function NewsletterForm({
     heading,
 }: NewsletterFormProps = {}) {
     const t = useT();
-    const form = useForm({ name: '', email: '' });
+    const form = useForm({ email: '' });
 
     /** This browser's last signup; set, it replaces the form. */
     const [shown, setShown] = useState<RememberedSubscription | null>(null);
@@ -46,6 +46,14 @@ export function NewsletterForm({
 
                 if (pending) {
                     setShown(pending);
+                    // Said once, here: the form can't tell when they confirm from their mail app.
+                    toast.info(t('Check your inbox'), {
+                        testId: 'newsletter-confirm-toast',
+                        description: t(
+                            'We sent a confirmation link to :email. Click it to finish signing up.',
+                            { email },
+                        ),
+                    });
                 }
                 form.reset();
             },
@@ -53,11 +61,7 @@ export function NewsletterForm({
     }
 
     /** Split around `:email` so the address can be styled inside the sentence. */
-    const emailLine = (
-        shown?.state === 'pending'
-            ? t('We sent a confirmation link to :email.')
-            : t(':email is on the list.')
-    ).split(':email');
+    const emailLine = t(':email is on the list.').split(':email');
 
     function useAnotherEmail() {
         forget();
@@ -79,26 +83,18 @@ export function NewsletterForm({
                         className="bg-primary flex size-16 items-center justify-center rounded-full"
                         data-testid="newsletter-state-icon"
                     >
-                        {shown.state === 'pending' ? (
-                            <Mail className="size-8 text-white" />
-                        ) : (
-                            <Check className="size-8 text-white" />
-                        )}
+                        <Check className="size-8 text-white" />
                     </span>
                     {heading}
-                    <p className="text-muted-foreground text-base">
-                        {emailLine[0]}
-                        <strong className="text-foreground font-semibold">
-                            {shown.email}
-                        </strong>
-                        {emailLine[1]}
-                        {shown.state === 'pending' && (
-                            <>
-                                <br />
-                                {t('Click it to finish signing up.')}
-                            </>
-                        )}
-                    </p>
+                    {shown.state === 'subscribed' && (
+                        <p className="text-muted-foreground text-base">
+                            {emailLine[0]}
+                            <strong className="text-foreground font-semibold">
+                                {shown.email}
+                            </strong>
+                            {emailLine[1]}
+                        </p>
+                    )}
                     <button
                         type="button"
                         className="text-muted-foreground hover:text-foreground cursor-pointer text-base underline underline-offset-2"
@@ -116,30 +112,10 @@ export function NewsletterForm({
                     data-testid="newsletter-form"
                     onSubmit={subscribe}
                 >
-                    <label htmlFor="newsletter-name" className="sr-only">
-                        {t('Name')}
-                    </label>
                     <label htmlFor="newsletter-email" className="sr-only">
                         {t('Email address')}
                     </label>
                     <InputGroup className="bg-muted/90 border-muted-foreground/20 h-auto min-w-0 flex-auto overflow-hidden rounded-full shadow-none">
-                        <InputGroupInput
-                            id="newsletter-name"
-                            value={form.data.name}
-                            onChange={(e) =>
-                                form.setData('name', e.target.value)
-                            }
-                            type="text"
-                            name="name"
-                            autoComplete="given-name"
-                            disabled={form.processing}
-                            placeholder={t('Your name')}
-                            className="w-32 flex-none px-6 py-2.5 text-sm font-semibold"
-                        />
-                        <Separator
-                            orientation="vertical"
-                            className="bg-muted-foreground/20 h-5!"
-                        />
                         <InputGroupInput
                             id="newsletter-email"
                             value={form.data.email}
@@ -169,11 +145,6 @@ export function NewsletterForm({
             {form.errors.email && (
                 <p className="text-destructive mt-2 text-sm">
                     {form.errors.email}
-                </p>
-            )}
-            {form.errors.name && (
-                <p className="text-destructive mt-2 text-sm">
-                    {form.errors.name}
                 </p>
             )}
         </>

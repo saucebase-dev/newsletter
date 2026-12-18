@@ -13,7 +13,6 @@ class SubscribeRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'max:255'],
-            'name' => ['nullable', 'string', 'max:100'],
         ];
     }
 }
