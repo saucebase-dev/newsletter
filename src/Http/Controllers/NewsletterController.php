@@ -5,6 +5,7 @@ namespace Modules\Newsletter\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
@@ -26,20 +27,19 @@ class NewsletterController
     public function store(SubscribeRequest $request): RedirectResponse
     {
         $email = $request->validated('email');
-        $name = $request->validated('name');
         $settings = app(NewsletterSettings::class);
         $user = $request->user();
 
         if (! $settings->double_opt_in) {
-            return $this->toStatus($this->subscribe($email, $name) ? 'confirmed' : 'failed', $email);
+            return $this->toStatus($this->subscribe($email) ? 'confirmed' : 'failed', $email);
         }
 
         // Their account already proved the address: a confirmation email would add nothing.
         if ($settings->skip_for_verified_users && $user?->hasVerifiedEmail() && strcasecmp($user->email, $email) === 0) {
-            return $this->toStatus($this->subscribe($user->email, $name) ? 'confirmed' : 'failed', $user->email);
+            return $this->toStatus($this->subscribe($user->email) ? 'confirmed' : 'failed', $user->email);
         }
 
-        $this->sendConfirmation($email, $name);
+        $this->sendConfirmation($email);
 
         return back();
     }
@@ -79,10 +79,10 @@ class NewsletterController
             ]);
         }
 
-        [$email, $typedName] = $this->signedSubscriber($request);
+        $email = $this->signedEmail($request);
 
         try {
-            $result = $this->subscribe($email, $typedName);
+            $result = $this->subscribe($email);
         } catch (Throwable $e) {
             Cache::forget($usedKey);
 
@@ -97,11 +97,21 @@ class NewsletterController
         return $this->toStatus($result ? 'confirmed' : 'failed', $email);
     }
 
-    private function subscribe(string $email, ?string $typedName): bool
+    private function subscribe(string $email): bool
     {
-        [$properties, $options] = $this->attributes(SubscriberName::for($email, $typedName));
+        [$properties, $options] = $this->attributes(SubscriberName::for($email));
 
-        return Newsletter::subscribeOrUpdate($email, $properties, '', $options) !== false;
+        if (Newsletter::subscribeOrUpdate($email, $properties, '', $options) !== false) {
+            return true;
+        }
+
+        // The visitor only sees "Something went wrong"; without this a wrong key or driver is invisible.
+        Log::error('Newsletter signup refused by the provider.', [
+            'driver' => config('newsletter.driver'),
+            'error' => Newsletter::getLastError(),
+        ]);
+
+        return false;
     }
 
     /**
@@ -136,9 +146,9 @@ class NewsletterController
     {
         abort_unless(URL::hasCorrectSignature($request), 403);
 
-        [$email, $name] = $this->signedSubscriber($request);
+        $email = $this->signedEmail($request);
 
-        $this->sendConfirmation($email, $name);
+        $this->sendConfirmation($email);
 
         return $this->toStatus('pending', $email);
     }
@@ -156,18 +166,14 @@ class NewsletterController
     /**
      * From the query string only: the signature covers it, and `input()` would let a
      * request body put another address on the link.
-     *
-     * @return array{0: string, 1: string|null}
      */
-    private function signedSubscriber(Request $request): array
+    private function signedEmail(Request $request): string
     {
-        $name = (string) $request->query('name', '');
-
-        return [(string) $request->query('email', ''), $name === '' ? null : $name];
+        return (string) $request->query('email', '');
     }
 
-    private function sendConfirmation(string $email, ?string $name): void
+    private function sendConfirmation(string $email): void
     {
-        Notification::route('mail', $email)->notify(new NewsletterConfirmation($email, $name));
+        Notification::route('mail', $email)->notify(new NewsletterConfirmation($email));
     }
 }

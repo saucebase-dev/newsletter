@@ -22,10 +22,14 @@ const meta = preview.meta({
 });
 export default meta;
 
-/** A first visit: the form, with the privacy note. */
+/** A first visit: the form, with the privacy note. It asks for an email and nothing else. */
 export const Empty = meta.story({
     play: async ({ canvas }) => {
         await expect(canvas.getByTestId('newsletter-form')).toBeVisible();
+        await expect(canvas.getAllByRole('textbox')).toHaveLength(1);
+        await expect(
+            canvas.getByRole('textbox', { name: 'Email address' }),
+        ).toBeVisible();
         await expect(canvas.getByTestId('newsletter-privacy')).toBeVisible();
     },
 });

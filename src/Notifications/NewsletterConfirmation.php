@@ -11,17 +11,15 @@ use Modules\Newsletter\Support\SubscriberName;
 use Saucebase\Core\Support\Markdown;
 
 /**
- * Double opt-in confirmation. The address and name travel in the signed
- * payload, so tampering with either breaks the signature.
+ * Double opt-in confirmation. The address travels in the signed payload, so
+ * tampering with it breaks the signature. Nothing a visitor typed is in the
+ * email: anyone can sign a stranger's address up.
  */
 class NewsletterConfirmation extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(
-        public string $email,
-        public ?string $name = null,
-    ) {}
+    public function __construct(public string $email) {}
 
     /**
      * @return array<int, string>
@@ -36,10 +34,10 @@ class NewsletterConfirmation extends Notification implements ShouldQueue
         $url = URL::temporarySignedRoute(
             'newsletter.confirm',
             now()->addMinutes(config('newsletter.confirmation_expiry_minutes')),
-            array_filter(['email' => $this->email, 'name' => $this->name]),
+            ['email' => $this->email],
         );
 
-        $firstName = SubscriberName::for($this->email, $this->name)[0] ?? null;
+        $firstName = SubscriberName::for($this->email)[0] ?? null;
 
         return (new MailMessage)
             ->subject(__('Confirm your subscription'))

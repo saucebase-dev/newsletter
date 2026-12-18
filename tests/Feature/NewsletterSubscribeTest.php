@@ -31,6 +31,7 @@ class NewsletterSubscribeTest extends TestCase
 
         $response = $this->from('/')->post(route('newsletter.subscribe'), [
             'email' => 'subscriber@example.com',
+            // No longer a field: a direct POST with one must not get it into the email.
             'name' => 'Jane Doe',
         ]);
 
@@ -43,7 +44,7 @@ class NewsletterSubscribeTest extends TestCase
             NewsletterConfirmation::class,
             fn (NewsletterConfirmation $notification, array $_channels, object $notifiable): bool => $notifiable->routes['mail'] === 'subscriber@example.com'
                 && $notification->email === 'subscriber@example.com'
-                && $notification->name === 'Jane Doe'
+                && ! str_contains(urldecode($notification->toMail($notifiable)->actionUrl), 'Jane')
         );
     }
 
@@ -59,7 +60,7 @@ class NewsletterSubscribeTest extends TestCase
 
         Newsletter::shouldReceive('subscribeOrUpdate')
             ->once()
-            ->with('subscriber@example.com', ['FIRSTNAME' => 'Jane', 'LASTNAME' => 'Doe'], '', [])
+            ->with('subscriber@example.com', [], '', [])
             ->andReturn(['email' => 'subscriber@example.com']);
 
         $this->post(route('newsletter.subscribe'), ['email' => 'subscriber@example.com', 'name' => 'Jane Doe'])
@@ -73,6 +74,7 @@ class NewsletterSubscribeTest extends TestCase
     {
         $this->settings(['double_opt_in' => false]);
         Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(false);
+        Newsletter::shouldReceive('getLastError')->andReturn('boom');
 
         $this->post(route('newsletter.subscribe'), ['email' => 'subscriber@example.com'])
             ->assertSessionHas('newsletter_status', ['state' => 'failed', 'email' => 'subscriber@example.com']);
@@ -128,18 +130,6 @@ class NewsletterSubscribeTest extends TestCase
 
         $this->post(route('newsletter.subscribe'), ['email' => 'not-an-email'])
             ->assertSessionHasErrors('email');
-
-        Notification::assertNothingSent();
-    }
-
-    public function test_an_overlong_name_is_rejected(): void
-    {
-        Notification::fake();
-
-        $this->post(route('newsletter.subscribe'), [
-            'email' => 'subscriber@example.com',
-            'name' => str_repeat('a', 101),
-        ])->assertSessionHasErrors('name');
 
         Notification::assertNothingSent();
     }
