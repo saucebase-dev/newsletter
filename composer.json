@@ -1,8 +1,27 @@
 {
   "name": "saucebase/newsletter",
-  "description": "Newsletter signups for Saucebase: a double opt-in subscribe form and status page, synced to your Brevo or Resend list through spatie/laravel-newsletter. Vue and React.",
+  "description": "Laravel newsletter signups for Saucebase: a double opt-in subscribe form and status page that sync subscribers to your Brevo, Resend, MailChimp, MailerLite or Mailcoach list through spatie/laravel-newsletter, with a bundled Resend driver. Vue and React (Inertia).",
+  "keywords": [
+    "saucebase",
+    "saucebase-module",
+    "laravel",
+    "laravel-package",
+    "filament",
+    "inertiajs",
+    "vuejs",
+    "reactjs",
+    "newsletter",
+    "newsletter-signup",
+    "double-opt-in",
+    "email-list",
+    "brevo",
+    "resend",
+    "mailchimp",
+    "mailerlite"
+  ],
+  "homepage": "https://docs.saucebase.dev/modules/newsletter/",
   "type": "saucebase-module",
-  "license": "proprietary",
+  "license": "MIT",
   "version": "v0.2.3",
   "authors": [
     {
@@ -35,7 +54,6 @@
   "autoload": {
     "psr-4": {
       "Modules\\Newsletter\\": "src/",
-      "Modules\\Newsletter\\Database\\Factories\\": "database/factories/",
       "Modules\\Newsletter\\Database\\Seeders\\": "database/seeders/"
     }
   },
