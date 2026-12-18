@@ -4,7 +4,9 @@ namespace Modules\Newsletter\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use Modules\Newsletter\Settings\NewsletterSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,7 +23,7 @@ class NewsletterSubscribeTest extends TestCase
     {
         parent::setUp();
 
-        config(['newsletter.driver' => BrevoDriver::class]);
+        config(['newsletter.driver' => BrevoDriver::class, 'newsletter.default' => 'brevo']);
     }
 
     public function test_valid_email_sends_confirmation_without_subscribing_yet(): void
@@ -46,6 +48,33 @@ class NewsletterSubscribeTest extends TestCase
                 && $notification->email === 'subscriber@example.com'
                 && ! str_contains(urldecode($notification->toMail($notifiable)->actionUrl), 'Jane')
         );
+    }
+
+    /** No email goes out for a link that could never work, and the log says what to set. */
+    public function test_without_a_driver_a_signup_is_refused_and_logged(): void
+    {
+        config(['newsletter.default' => null]);
+        Notification::fake();
+        Newsletter::shouldReceive('subscribeOrUpdate')->never();
+        Log::spy();
+
+        $this->post(route('newsletter.subscribe'), ['email' => 'subscriber@example.com'])
+            ->assertSessionHas('newsletter_status.state', 'failed');
+
+        Notification::assertNothingSent();
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn (string $message): bool => str_contains($message, 'NEWSLETTER_DRIVER')
+        );
+    }
+
+    /** The signup section reads this: hidden until a provider is set. */
+    public function test_pages_are_told_whether_a_driver_is_set(): void
+    {
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('newsletter.enabled', true));
+
+        config(['newsletter.default' => null]);
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('newsletter.enabled', false));
     }
 
     private function settings(array $values): void

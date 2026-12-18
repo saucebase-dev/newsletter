@@ -30,7 +30,7 @@ class NewsletterConfirmationTest extends TestCase
     {
         parent::setUp();
 
-        config(['newsletter.driver' => BrevoDriver::class]);
+        config(['newsletter.driver' => BrevoDriver::class, 'newsletter.default' => 'brevo']);
     }
 
     /**
@@ -186,6 +186,16 @@ class NewsletterConfirmationTest extends TestCase
                 // The address is personal data: it stays out of the log.
                 && ! str_contains(json_encode($context), 'subscriber@example.com')
         );
+    }
+
+    /** A link sent before the driver was unset must not reach the null driver and report success. */
+    public function test_without_a_driver_a_confirmation_fails(): void
+    {
+        config(['newsletter.default' => null]);
+        Newsletter::shouldReceive('subscribeOrUpdate')->never();
+
+        $this->get($this->confirmationUrl('subscriber@example.com'))
+            ->assertSessionHas('newsletter_status.state', 'failed');
     }
 
     public function test_tampered_email_is_rejected(): void

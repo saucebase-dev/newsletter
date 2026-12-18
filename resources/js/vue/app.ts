@@ -1,6 +1,6 @@
 import { registerGlobalComponent } from '@saucebase/vue/lib/globalComponents';
-import NewsletterSignup from './components/NewsletterSignup.vue';
+import NewsletterSignupSlot from './components/NewsletterSignupSlot.vue';
 
 export function setup() {
-    registerGlobalComponent('site::content.after', NewsletterSignup);
+    registerGlobalComponent('site::content.after', NewsletterSignupSlot);
 }

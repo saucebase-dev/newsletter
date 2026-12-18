@@ -50,7 +50,7 @@ npm install && npm run build
 Pick a provider by name and give it a key and a list:
 
 ```
-NEWSLETTER_DRIVER=brevo          # brevo (default), resend, mailchimp, mailerlite, mailcoach, none
+NEWSLETTER_DRIVER=brevo          # brevo, resend, mailchimp, mailerlite, mailcoach, none
 NEWSLETTER_API_KEY=your-api-key
 NEWSLETTER_LIST_ID=your-list-id
 ```
@@ -64,7 +64,7 @@ NEWSLETTER_LIST_ID=your-list-id
 | `mailcoach` | list UUID | needs `spatie/mailcoach-sdk-php` |
 | `none` | — | stores nothing |
 
-Set `NEWSLETTER_DRIVER` to match your key: with the wrong driver, signups end on a "Something went wrong" page and the provider's error is in your log.
+There is no default provider. Until `NEWSLETTER_DRIVER` is set, the signup section is hidden and signups are refused. Set it to match your key: with the wrong driver, signups end on a "Something went wrong" page and the provider's error is in your log.
 
 Brevo and Resend are tested against live accounts. The other three follow their Spatie driver and still need a live check.
 
