@@ -1,12 +1,12 @@
 <?php
 
-use Modules\Newsletter\Drivers\ResendDriver;
 use Spatie\Newsletter\Drivers\BrevoDriver;
 use Spatie\Newsletter\Drivers\Driver;
 use Spatie\Newsletter\Drivers\MailChimpDriver;
 use Spatie\Newsletter\Drivers\MailcoachDriver;
 use Spatie\Newsletter\Drivers\MailerLiteDriver;
 use Spatie\Newsletter\Drivers\NullDriver;
+use Spatie\Newsletter\Drivers\ResendDriver;
 
 /*
 |--------------------------------------------------------------------------

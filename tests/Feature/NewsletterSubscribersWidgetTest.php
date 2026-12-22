@@ -8,11 +8,11 @@ use Brevo\Contacts\Requests\GetListRequest;
 use Brevo\Contacts\Types\GetListResponse;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Mockery;
-use Modules\Newsletter\Drivers\ResendDriver;
 use Modules\Newsletter\Filament\Widgets\NewsletterSubscribersWidget;
 use ReflectionClass;
 use RuntimeException;
 use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\ResendDriver;
 use Tests\TestCase;
 
 class NewsletterSubscribersWidgetTest extends TestCase
