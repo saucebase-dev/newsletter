@@ -23,12 +23,14 @@ use Resend\ValueObjects\Transporter\Headers;
 use Resend\ValueObjects\Transporter\Payload;
 use RuntimeException;
 use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\Driver;
 use Spatie\Newsletter\Drivers\MailChimpDriver;
 use Spatie\Newsletter\Drivers\MailcoachDriver;
 use Spatie\Newsletter\Drivers\MailerLiteDriver;
 use Spatie\Newsletter\Drivers\NullDriver;
 use Spatie\Newsletter\Drivers\ResendDriver;
 use Spatie\Newsletter\Facades\Newsletter;
+use stdClass;
 use Tests\TestCase;
 
 class NewsletterConfirmationTest extends TestCase
@@ -292,6 +294,19 @@ class NewsletterConfirmationTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class)
             ->actingAs($user)
             ->post(route('newsletter.subscribe'), ['email' => 'member@example.com'])
+            ->assertSessionHas('newsletter_status.state', 'confirmed');
+    }
+
+    /** Mailcoach answers with a subscriber object, not an array. */
+    public function test_confirming_works_when_the_provider_answers_with_an_object(): void
+    {
+        config(['newsletter.driver' => MailcoachDriver::class]);
+        // The interface, not the driver: Mailcoach's SDK is optional and not installed here.
+        $driver = Mockery::mock(Driver::class);
+        $driver->shouldReceive('subscribeOrUpdate')->once()->andReturn(new stdClass);
+        Newsletter::swap($driver);
+
+        $this->get($this->confirmationUrl('subscriber@example.com'))
             ->assertSessionHas('newsletter_status.state', 'confirmed');
     }
 

@@ -127,9 +127,9 @@ class NewsletterController
      * Resend keeps a contact's opt-out from all emails on update, so a new signup would
      * be confirmed and get nothing. Only for a proven address: anyone can type one.
      *
-     * @param  array<string, mixed>|bool  $contact
+     * @param  mixed  $contact  The driver's answer: an array for Resend, an object for Mailcoach.
      */
-    private function liftOptOut(string $email, array|bool $contact): bool
+    private function liftOptOut(string $email, mixed $contact): bool
     {
         if (! is_a(config('newsletter.driver'), ResendDriver::class, true) || ! ($contact['unsubscribed'] ?? false)) {
             return true;
