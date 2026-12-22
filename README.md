@@ -23,7 +23,7 @@ It collects subscribers only: you write and send your newsletters in the provide
 - **Signup section** above the footer on public pages, and a `NewsletterForm` to place anywhere
 - **Double opt-in**: a signed, one-use confirmation link, with a resend when it expires
 - **Brevo and Resend** out of the box; MailChimp, MailerLite and Mailcoach with their SDK
-- **Built on [`spatie/laravel-newsletter`](https://github.com/spatie/laravel-newsletter)**, with a bundled Resend driver
+- **Built on [`spatie/laravel-newsletter`](https://github.com/spatie/laravel-newsletter)**
 - **Admin settings** to turn double opt-in off, or skip it for verified users
 - **Subscriber count** on the admin dashboard (Brevo only)
 - **Vue and React**
@@ -67,6 +67,8 @@ NEWSLETTER_LIST_ID=your-list-id
 There is no default provider. Until `NEWSLETTER_DRIVER` is set, the signup section is hidden and signups are refused. Set it to match your key: with the wrong driver, signups end on a "Something went wrong" page and the provider's error is in your log.
 
 Brevo and Resend are tested against live accounts. The other three follow their Spatie driver and still need a live check.
+
+Someone who opted out of all your Resend emails is opted back in only when they prove the address is theirs: by the confirmation email, or signed in with a verified account. With double opt-in off, their opt-out stays.
 
 Double opt-in and "skip confirmation for verified users" are switches in the admin panel, under **Settings → Newsletter**. The confirmation email is queued, so run a queue worker.
 

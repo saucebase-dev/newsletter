@@ -3,13 +3,13 @@
 namespace Modules\Newsletter\Tests\Feature;
 
 use InvalidArgumentException;
-use Modules\Newsletter\Drivers\ResendDriver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Newsletter\Drivers\BrevoDriver;
 use Spatie\Newsletter\Drivers\MailChimpDriver;
 use Spatie\Newsletter\Drivers\MailcoachDriver;
 use Spatie\Newsletter\Drivers\MailerLiteDriver;
 use Spatie\Newsletter\Drivers\NullDriver;
+use Spatie\Newsletter\Drivers\ResendDriver;
 use Tests\TestCase;
 
 class NewsletterConfigTest extends TestCase

@@ -10,15 +10,27 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
-use Modules\Newsletter\Drivers\ResendDriver;
+use Mockery;
+use Mockery\MockInterface;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
+use Modules\Newsletter\Settings\NewsletterSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Resend\Client;
+use Resend\Contracts\Transporter;
+use Resend\ValueObjects\ApiKey;
+use Resend\ValueObjects\Transporter\BaseUri;
+use Resend\ValueObjects\Transporter\Headers;
+use Resend\ValueObjects\Transporter\Payload;
+use RuntimeException;
 use Spatie\Newsletter\Drivers\BrevoDriver;
+use Spatie\Newsletter\Drivers\Driver;
 use Spatie\Newsletter\Drivers\MailChimpDriver;
 use Spatie\Newsletter\Drivers\MailcoachDriver;
 use Spatie\Newsletter\Drivers\MailerLiteDriver;
 use Spatie\Newsletter\Drivers\NullDriver;
+use Spatie\Newsletter\Drivers\ResendDriver;
 use Spatie\Newsletter\Facades\Newsletter;
+use stdClass;
 use Tests\TestCase;
 
 class NewsletterConfirmationTest extends TestCase
@@ -211,6 +223,91 @@ class NewsletterConfirmationTest extends TestCase
         Log::shouldHaveReceived('error')->once()->withArgs(
             fn (string $message, array $context): bool => $context['error'] === 'cURL error 28 for https://api.resend.com/contacts/[email] ([email])'
         );
+    }
+
+    /**
+     * Resend keeps an opt-out from all emails when a contact is updated, so a signup
+     * would end on "confirmed" and get nothing.
+     */
+    private function optedOutOfResend(): MockInterface
+    {
+        // Before mocking: the mock takes the configured driver's class.
+        config(['newsletter.driver' => ResendDriver::class, 'newsletter.driver_arguments.api_key' => 're_test']);
+        $connection = Mockery::mock(Transporter::class);
+
+        Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(['id' => 'c_1', 'unsubscribed' => true]);
+        Newsletter::shouldReceive('getApi')->andReturn(new Client($connection));
+
+        return $connection;
+    }
+
+    private function liftsOptOut(Payload $payload): bool
+    {
+        $request = $payload->toRequest(BaseUri::from('api.resend.com'), Headers::withAuthorization(ApiKey::from('re_test')));
+
+        return $request->getMethod() === 'PATCH'
+            && $request->getUri()->getPath() === '/contacts/c_1'
+            && (string) $request->getBody() === '{"unsubscribed":false}';
+    }
+
+    public function test_confirming_lifts_an_opt_out_from_resend(): void
+    {
+        $this->optedOutOfResend()->shouldReceive('request')->once()->withArgs($this->liftsOptOut(...))->andReturn(['object' => 'contact', 'id' => 'c_1']);
+
+        $this->get($this->confirmationUrl('sub+news@example.com'))
+            ->assertSessionHas('newsletter_status.state', 'confirmed');
+    }
+
+    public function test_an_opt_out_that_cannot_be_lifted_fails_and_leaves_the_link_usable(): void
+    {
+        $this->optedOutOfResend()->shouldReceive('request')->once()->andThrow(new RuntimeException('Timeout for subscriber@example.com'));
+        Log::spy();
+
+        $url = $this->confirmationUrl('subscriber@example.com');
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->get($url)->assertSessionHas('newsletter_status.state', 'failed');
+
+        $this->assertFalse(Cache::has('newsletter-confirm-used:'.$query['signature']));
+        Log::shouldHaveReceived('error')->once()->withArgs(
+            fn (string $_message, array $context): bool => $context['error'] === 'Timeout for [email]'
+        );
+    }
+
+    /** Without the email step anyone can type anyone's address: their opt-out must hold. */
+    public function test_an_unproven_address_keeps_its_opt_out(): void
+    {
+        app(NewsletterSettings::class)->fill(['double_opt_in' => false])->save();
+        $this->optedOutOfResend()->shouldReceive('request')->never();
+
+        $this->withoutMiddleware(PreventRequestForgery::class)
+            ->post(route('newsletter.subscribe'), ['email' => 'subscriber@example.com'])
+            ->assertRedirect(route('newsletter.status'));
+    }
+
+    public function test_a_verified_user_lifts_their_own_opt_out(): void
+    {
+        app(NewsletterSettings::class)->fill(['double_opt_in' => true, 'skip_for_verified_users' => true])->save();
+        $user = User::factory()->create(['email' => 'member@example.com']);
+        $this->optedOutOfResend()->shouldReceive('request')->once()->withArgs($this->liftsOptOut(...))->andReturn(['object' => 'contact', 'id' => 'c_1']);
+
+        $this->withoutMiddleware(PreventRequestForgery::class)
+            ->actingAs($user)
+            ->post(route('newsletter.subscribe'), ['email' => 'member@example.com'])
+            ->assertSessionHas('newsletter_status.state', 'confirmed');
+    }
+
+    /** Mailcoach answers with a subscriber object, not an array. */
+    public function test_confirming_works_when_the_provider_answers_with_an_object(): void
+    {
+        config(['newsletter.driver' => MailcoachDriver::class]);
+        // The interface, not the driver: Mailcoach's SDK is optional and not installed here.
+        $driver = Mockery::mock(Driver::class);
+        $driver->shouldReceive('subscribeOrUpdate')->once()->andReturn(new stdClass);
+        Newsletter::swap($driver);
+
+        $this->get($this->confirmationUrl('subscriber@example.com'))
+            ->assertSessionHas('newsletter_status.state', 'confirmed');
     }
 
     public function test_tampered_email_is_rejected(): void

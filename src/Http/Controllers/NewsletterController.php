@@ -2,6 +2,7 @@
 
 namespace Modules\Newsletter\Http\Controllers;
 
+use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -10,15 +11,16 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
-use Modules\Newsletter\Drivers\ResendDriver;
 use Modules\Newsletter\Http\Requests\SubscribeRequest;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use Modules\Newsletter\Settings\NewsletterSettings;
 use Modules\Newsletter\Support\SubscriberName;
+use Resend\Client;
 use Spatie\Newsletter\Drivers\MailChimpDriver;
 use Spatie\Newsletter\Drivers\MailcoachDriver;
 use Spatie\Newsletter\Drivers\MailerLiteDriver;
 use Spatie\Newsletter\Drivers\NullDriver;
+use Spatie\Newsletter\Drivers\ResendDriver;
 use Spatie\Newsletter\Facades\Newsletter;
 use Throwable;
 
@@ -40,7 +42,7 @@ class NewsletterController
 
         // Their account already proved the address: a confirmation email would add nothing.
         if ($settings->skip_for_verified_users && $user?->hasVerifiedEmail() && strcasecmp($user->email, $email) === 0) {
-            return $this->toStatus($this->subscribe($user->email) ? 'confirmed' : 'failed', $user->email);
+            return $this->toStatus($this->subscribe($user->email, proven: true) ? 'confirmed' : 'failed', $user->email);
         }
 
         $this->sendConfirmation($email);
@@ -86,7 +88,7 @@ class NewsletterController
         $email = $this->signedEmail($request);
 
         try {
-            $result = $this->subscribe($email);
+            $result = $this->subscribe($email, proven: true);
         } catch (Throwable $e) {
             Cache::forget($usedKey);
 
@@ -101,7 +103,10 @@ class NewsletterController
         return $this->toStatus($result ? 'confirmed' : 'failed', $email);
     }
 
-    private function subscribe(string $email): bool
+    /**
+     * @param  bool  $proven  The person has shown the address is theirs.
+     */
+    private function subscribe(string $email, bool $proven = false): bool
     {
         if (! $this->ready()) {
             return false;
@@ -109,15 +114,45 @@ class NewsletterController
 
         [$properties, $options] = $this->attributes(SubscriberName::for($email));
 
-        if (Newsletter::subscribeOrUpdate($email, $properties, '', $options) !== false) {
+        $contact = Newsletter::subscribeOrUpdate($email, $properties, '', $options);
+
+        if ($contact !== false) {
+            return ! $proven || $this->liftOptOut($email, $contact);
+        }
+
+        return $this->refused($email, (string) Newsletter::getLastError());
+    }
+
+    /**
+     * Resend keeps a contact's opt-out from all emails on update, so a new signup would
+     * be confirmed and get nothing. Only for a proven address: anyone can type one.
+     *
+     * @param  mixed  $contact  The driver's answer: an array for Resend, an object for Mailcoach.
+     */
+    private function liftOptOut(string $email, mixed $contact): bool
+    {
+        if (! is_a(config('newsletter.driver'), ResendDriver::class, true) || ! ($contact['unsubscribed'] ?? false)) {
             return true;
         }
 
+        try {
+            /** @var Client $resend */
+            $resend = Newsletter::getApi();
+            $resend->contacts->update($contact['id'], ['unsubscribed' => false]);
+        } catch (Exception $e) {
+            return $this->refused($email, $e->getMessage());
+        }
+
+        return true;
+    }
+
+    private function refused(string $email, string $error): bool
+    {
         // The visitor only sees "Something went wrong"; without this a wrong key or driver is invisible.
         // A transport error quotes the request URL, so the address is cut out, plain and URL-encoded.
         Log::error('Newsletter signup refused by the provider.', [
             'driver' => config('newsletter.driver'),
-            'error' => str_ireplace([$email, rawurlencode($email), urlencode($email)], '[email]', (string) Newsletter::getLastError()),
+            'error' => str_ireplace([$email, rawurlencode($email), urlencode($email)], '[email]', $error),
         ]);
 
         return false;
@@ -140,8 +175,8 @@ class NewsletterController
 
     /**
      * Each provider's name fields, plus whatever stops it sending an opt-in
-     * email of its own: opt-in, double or not, is decided here. MailChimp
-     * and Resend drivers mark contacts subscribed themselves.
+     * email of its own: opt-in, double or not, is decided here. The MailChimp
+     * driver marks contacts subscribed itself; for Resend see liftOptOut().
      *
      * @param  array{0?: string, 1?: string}  $name
      * @return array{0: array<string, mixed>, 1: array<string, mixed>} [properties, options]

@@ -28,7 +28,7 @@ query string only (`query()`, never `input()`): the signature doesn't cover a re
 |-------|-------|
 | Provider | `NewsletterServiceProvider` (`replaceConfig` over Spatie's defaults) |
 | Controller | `NewsletterController` |
-| Driver | `Drivers/ResendDriver` (Resend contacts, list = segment ID; unsubscribe leaves the segment) |
+| Drivers | All Spatie's, Resend included since 5.6 (list = segment ID; its updates keep a global opt-out, so `NewsletterController::liftOptOut()` lifts it, for a proven address only). `resend/resend-php` stays below 1.22 until Spatie's driver stops encoding addresses the SDK now encodes itself (`ResendAddressTest`) |
 | Mail | `Notifications/NewsletterConfirmation` |
 | Filament | `NewsletterPlugin`, `Widgets/NewsletterSubscribersWidget` (Brevo only, hidden for any other driver; `totalSubscribers`, cached 5 min; hidden until an API key and a list are configured, `—` when Brevo fails; sort 14, half width) |
 | Pages | `resources/js/{vue,react}/pages/Status` (writes the outcome to `lib/subscription`) |
@@ -41,7 +41,7 @@ query string only (`query()`, never `input()`): the signature doesn't cover a re
 
 ## Testing
 
-Tests that expect Brevo fields pin `config(['newsletter.driver' => BrevoDriver::class, 'newsletter.default' => 'brevo'])` in `setUp`, because the app's `.env` may pick another driver or none. E2E needs `NEWSLETTER_DRIVER=none` in `.env.e2e` (CI sets it in `test.yml`), or the section is hidden. Settings need `RefreshDatabase`; change them with `app(NewsletterSettings::class)->fill([...])->save()`. Fake the provider at the facade (`Newsletter::shouldReceive(...)`). For the widget, bind a mocked `BrevoDriver` as `newsletter`. `ResendDriverTest` builds a real `Resend\Client` on a fake `Transporter` and asserts the requests sent. Module pages fail Inertia's file check, so assert with `component('Newsletter::Status', false)`.
+Tests that expect Brevo fields pin `config(['newsletter.driver' => BrevoDriver::class, 'newsletter.default' => 'brevo'])` in `setUp`, because the app's `.env` may pick another driver or none. E2E needs `NEWSLETTER_DRIVER=none` in `.env.e2e` (CI sets it in `test.yml`), or the section is hidden. Settings need `RefreshDatabase`; change them with `app(NewsletterSettings::class)->fill([...])->save()`. Fake the provider at the facade (`Newsletter::shouldReceive(...)`). For the widget, bind a mocked `BrevoDriver` as `newsletter`. Module pages fail Inertia's file check, so assert with `component('Newsletter::Status', false)`.
 
 ```bash
 php artisan test modules/newsletter/tests
