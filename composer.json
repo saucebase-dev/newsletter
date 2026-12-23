@@ -30,9 +30,9 @@
     }
   ],
   "require": {
-    "spatie/laravel-newsletter": "^5.6",
+    "spatie/laravel-newsletter": "^5.6.1",
     "getbrevo/brevo-php": "^5.0.2",
-    "resend/resend-php": ">=1.18 <1.22",
+    "resend/resend-php": "^1.22",
     "saucebase/core": "^3.0"
   },
   "extra": {
