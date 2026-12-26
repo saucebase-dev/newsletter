@@ -6,12 +6,14 @@ use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Mockery;
 use Mockery\MockInterface;
+use Modules\Newsletter\Events\NewsletterSubscribed;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use Modules\Newsletter\Settings\NewsletterSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -437,5 +439,29 @@ class NewsletterConfirmationTest extends TestCase
 
             return str_contains($url, '/newsletter/confirm') && str_contains($url, 'signature=');
         });
+    }
+
+    public function test_a_confirmed_signup_is_announced_once(): void
+    {
+        Event::fake([NewsletterSubscribed::class]);
+        Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(['email' => 'subscriber@example.com']);
+        $url = $this->confirmationUrl('subscriber@example.com');
+
+        $this->get($url);
+        $this->get($url);
+
+        Event::assertDispatchedTimes(NewsletterSubscribed::class, 1);
+        Event::assertDispatched(fn (NewsletterSubscribed $event): bool => $event->email === 'subscriber@example.com');
+    }
+
+    public function test_a_signup_the_provider_refused_is_not_announced(): void
+    {
+        Event::fake([NewsletterSubscribed::class]);
+        Newsletter::shouldReceive('subscribeOrUpdate')->once()->andReturn(false);
+        Newsletter::shouldReceive('getLastError')->andReturn('refused');
+
+        $this->get($this->confirmationUrl('subscriber@example.com'));
+
+        Event::assertNotDispatched(NewsletterSubscribed::class);
     }
 }

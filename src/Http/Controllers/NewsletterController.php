@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Newsletter\Events\NewsletterSubscribed;
 use Modules\Newsletter\Http\Requests\SubscribeRequest;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use Modules\Newsletter\Settings\NewsletterSettings;
@@ -117,7 +118,13 @@ class NewsletterController
         $contact = Newsletter::subscribeOrUpdate($email, $properties, '', $options);
 
         if ($contact !== false) {
-            return ! $proven || $this->liftOptOut($email, $contact);
+            if ($proven && ! $this->liftOptOut($email, $contact)) {
+                return false;
+            }
+
+            NewsletterSubscribed::dispatch($email);
+
+            return true;
         }
 
         return $this->refused($email, (string) Newsletter::getLastError());
