@@ -22,7 +22,7 @@
   "homepage": "https://docs.saucebase.dev/modules/newsletter/",
   "type": "saucebase-module",
   "license": "MIT",
-  "version": "v1.0.2",
+  "version": "v1.1.0",
   "authors": [
     {
       "name": "Saucebase",
