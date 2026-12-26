@@ -4,9 +4,11 @@ namespace Modules\Newsletter\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Newsletter\Events\NewsletterSubscribed;
 use Modules\Newsletter\Notifications\NewsletterConfirmation;
 use Modules\Newsletter\Settings\NewsletterSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -176,5 +178,16 @@ class NewsletterSubscribeTest extends TestCase
     public function test_the_status_page_bounces_home_without_a_flashed_payload(): void
     {
         $this->get(route('newsletter.status'))->assertRedirect('/');
+    }
+
+    /** Typing an address is not a signup yet. */
+    public function test_asking_for_a_confirmation_is_not_announced_as_a_signup(): void
+    {
+        Event::fake([NewsletterSubscribed::class]);
+        Notification::fake();
+
+        $this->post(route('newsletter.subscribe'), ['email' => 'subscriber@example.com']);
+
+        Event::assertNotDispatched(NewsletterSubscribed::class);
     }
 }
