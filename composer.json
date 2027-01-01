@@ -48,7 +48,7 @@
       ]
     },
     "branch-alias": {
-      "dev-dev": "0.3.x-dev"
+      "dev-dev": "1.x-dev"
     }
   },
   "autoload": {
